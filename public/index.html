@@ -396,8 +396,18 @@ function av(a,size=40){const s=`width:${size}px;height:${size}px;background:${sa
 
 /* ---------- storage ---------- */
 const LK='petalclock.v1';
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j)for(const k in S)(j[k]||[]).forEach(o=>o&&o.id&&S[k].set(o.id,o))}catch(e){}}
-function saveLocal(){if(db)return;try{const o={};for(const k in S)o[k]=[...S[k].values()];localStorage.setItem(LK,JSON.stringify(o))}catch(e){}}
+const IDB={d:null,open(){return this.d||(this.d=new Promise((res,rej)=>{try{const r=indexedDB.open('prism',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}))},
+  async get(k){const d=await this.open();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
+  async set(k,v){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=t.onabort=()=>rej(t.error)})}};
+async function loadLocal(){let j=null;try{j=await Promise.race([IDB.get(LK),new Promise(r=>setTimeout(()=>r(null),2500))])}catch(e){}
+  if(!j){try{j=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}}
+  if(j)for(const k in S)(j[k]||[]).forEach(o=>o&&o.id&&S[k].set(o.id,o));
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}
+let svT,svWarn=false;
+function saveLocal(){if(db)return;clearTimeout(svT);svT=setTimeout(flushLocal,150)}
+async function flushLocal(){if(db)return;clearTimeout(svT);const o={};for(const k in S)o[k]=[...S[k].values()];
+  try{await IDB.set(LK,o);try{localStorage.removeItem(LK)}catch(e){}}
+  catch(e){try{localStorage.setItem(LK,JSON.stringify(o))}catch(x){if(!svWarn){svWarn=true;toast('This phone is running out of space for Prism. Export a backup now.')}}}}
 async function put(col,o){S[col].set(o.id,o);mine.set(o.id,Date.now());render();
   if(db){try{await db.collection(col).doc(o.id).set(JSON.parse(JSON.stringify(o)))}catch(e){fail(e)}}else saveLocal()}
 async function del(col,id){S[col].delete(id);mine.set(id,Date.now());render();
@@ -598,7 +608,8 @@ function editSession(id){
     const was=curSig();closeSheet();put('sessions',{id:s.id,alterId:a,state:stt,start:f,end:t==null?null:Math.min(t,Date.now())}).then(()=>{if(curSig()!==was){sendUpdate();checkMail()}})})}
 
 /* alters */
-function renderAlters(){const as=alters();$('#acount').textContent=`${as.length} / ${MAX}`;
+let altSig='';
+function renderAlters(){const as=alters(),sig=as.map(a=>[a.id,a.name,a.color,a.pronouns,(a.img||'').length].join('|')).join()+'#'+curSig();if(sig===altSig&&$('#agrid').childElementCount)return;altSig=sig;$('#acount').textContent=`${as.length} / ${MAX}`;
   const f=new Set(curFront().map(a=>a.id)),c=new Set(curCocon().map(a=>a.id));
   $('#agrid').innerHTML=as.map(a=>`<button class="acard" data-a="${esc(a.id)}" style="--c:${safeColor(a.color)}">${av(a,72)}<b>${esc(nm(a))}</b><small>${esc(a.pronouns||'')}</small>${f.has(a.id)?'<span class="chip">Fronting</span>':c.has(a.id)?'<span class="chip">Co-con</span>':''}</button>`).join('')
    +`<button class="acard add" id="addAlter" ${as.length>=MAX?'disabled':''}><span class="plus">+</span>${as.length>=MAX?MAX+' is the limit':'Add alter'}</button>`;
@@ -929,8 +940,8 @@ function bind(){
   $('#pnAll').onclick=()=>notesSheet(false);
   $('#verTxt').textContent=`You’re on version ${VERSION} (${NOTES[0].date}).`;
   if(window.claude){$('#bkDiscord').disabled=true;$('#sendBackup').disabled=true}
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)seenSet();else{checkSleep();weeklyCheck();checkMail(1200)}});
-  addEventListener('pagehide',seenSet);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){seenSet();flushLocal()}else{checkSleep();weeklyCheck();checkMail(1200)}});
+  addEventListener('pagehide',()=>{seenSet();flushLocal()});
   $('#notes').onclick=async e=>{const b=e.target.closest('[data-dn]');if(b&&(await ask('Remove this note?',['Remove']))===0)del('notes',b.dataset.dn)};
   $('#todoForm').onsubmit=e=>{e.preventDefault();const t=$('#todoText').value.trim();if(!t)return;put('notes',{id:uid(),kind:'todo',text:t.slice(0,3000),due:parseDtl($('#todoDue').value),done:false,at:Date.now()});$('#todoText').value='';$('#todoDue').value=''};
   $('#todos').onchange=e=>{const id=e.target.dataset.tc,t=id&&S.notes.get(id);t&&put('notes',{...t,done:e.target.checked})};
@@ -948,9 +959,9 @@ function bind(){
   addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#mail').hidden){mailI=mailQ.length;nextMail()}else if(sheetEl)closeSheet();else if(!$('#glance').hidden)$('#gx').click()}});
 }
 
-function start(d){
+async function start(d){
   if(d&&d.tab){st.tab=d.tab;st.view=['h1','h12','day','week'].includes(d.view)?d.view:'day';st.day=align(st.view,d.day||Date.now())}
-  loadLocal();bind();go(st.tab);glanceRoute();if(st.tab==='now')intro();
+  await loadLocal();bind();go(st.tab);glanceRoute();if(st.tab==='now')intro();
   st.sw=weekStart(d&&d.sw||Date.now());if(d&&d.sm==='raw')st.sm='raw';
   window.claude?.hot?.snapshot?.(()=>({tab:st.tab,day:st.day,view:st.view,sw:st.sw,sm:st.sm}));
   (async()=>{try{db=window.claude?await window.claude.use('db'):null}catch(e){db=null}
