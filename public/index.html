@@ -274,6 +274,8 @@ h2.sec{font-size:22px;margin:26px 0 10px}
       <label class="sw2" style="margin-top:8px"><input type="checkbox" id="sendBackup"> Also send a backup file to Discord every Sunday</label></div>
     <div class="card"><h3>Backup</h3><p class="mute">Save everything to a file, or bring a backup back in. To restore a backup from Discord, download the file there, then tap Import backup.</p>
       <div class="row"><button class="btn soft" id="bkDiscord">Send backup to Discord</button><button class="btn" id="expJson">Export backup</button><button class="btn soft" id="expCsv">Front history (.csv)</button><label class="btn soft" style="display:inline-flex;align-items:center">Import backup<input type="file" id="impFile" accept=".json,application/json" hidden></label></div></div>
+    <div class="card"><h3>Import from PluralKit</h3><p class="mute">Bring in members and switch history. In Discord, send PluralKit <b>pk;export</b>, download the file it sends you, then pick it here. Prism holds up to 100 alters.</p>
+      <label class="btn" style="display:inline-flex;align-items:center">Choose PluralKit file<input type="file" id="pkFile" accept=".json,application/json" hidden></label></div>
     <div class="card"><h3>Patch notes</h3><p class="mute" id="verTxt"></p><button class="btn soft" id="pnAll">See all patch notes</button></div>
     <div class="card"><h3>Sync</h3><p id="syncTxt" class="mute">Connecting…</p></div>
   </div>
@@ -292,6 +294,7 @@ h2.sec{font-size:22px;margin:26px 0 10px}
 .panel .row{margin-top:18px}
 .who{display:grid;gap:8px;margin-top:12px}
 .wrow{background:var(--card);border-radius:18px;padding:8px 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.wrow[hidden]{display:none}
 .wrow b{flex:1 1 90px;overflow-wrap:anywhere}
 .seg{display:flex;background:var(--track);border-radius:999px;padding:3px}
 .seg button{min-height:38px;padding:4px 12px;border-radius:999px;font-weight:800;font-size:14px;color:var(--mute)}
@@ -362,7 +365,7 @@ h2.sec{font-size:22px;margin:26px 0 10px}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const MAX=50,TAU=Math.PI*2;
+const MAX=100,TAU=Math.PI*2;
 const SW=['#f4a7b9','#f7c59f','#f9e79f','#c5e1a5','#a8e6cf','#9fd8df','#a7c7e7','#b8a9e3','#d7aefb','#f2b5d4','#e6b89c','#cdb4db','#ffd6a5','#bde0fe','#caffbf','#ffadad'];
 const NOTE=['#fff1a8','#ffd3e1','#d4f0c9','#cfe6ff','#e6d8ff','#ffe0c2'];
 const FIELDS=[['roles','Roles'],['likes','Likes'],['dislikes','Dislikes'],['triggers','Triggers & things to avoid'],['comfort','Comfort & grounding'],['signs','How to tell they\'re fronting'],['notes','Notes']];
@@ -551,8 +554,10 @@ async function sendUpdate(test){
 function whoSheet(){
   if(!S.alters.size){toast('Add an alter first, in the Alters tab.');return}
   const cur=new Map(open().map(s=>[s.alterId,s.state])),pick=new Map(cur);
+  setTimeout(()=>{const q=sheetEl&&sheetEl.querySelector('#whoQ');if(q)q.oninput=()=>{const v=q.value.trim().toLowerCase();sheetEl.querySelectorAll('.wrow').forEach(r=>r.hidden=!!v&&!r.dataset.n.includes(v))}},0);
   const p=sheet(`<h2>Update front/co-front</h2><p class="mute">Set each alter, then save. Pick “Front” for more than one alter to co-front. “Co-con” means aware but not in control.</p>
-  <div class="who">${alters().map(a=>`<div class="wrow" data-id="${esc(a.id)}">${av(a,36)}<b>${esc(nm(a))}</b><div class="seg">${[['','—'],['front','Front'],['cocon','Co-con']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${(cur.get(a.id)||'')===v}">${l}</button>`).join('')}</div></div>`).join('')}</div>
+  ${S.alters.size>10?'<input id="whoQ" type="search" placeholder="Find an alter" aria-label="Find an alter" style="margin-top:10px" autocomplete="off">':''}
+  <div class="who">${alters().map(a=>`<div class="wrow" data-id="${esc(a.id)}" data-n="${esc(nm(a).toLowerCase())}">${av(a,36)}<b>${esc(nm(a))}</b><div class="seg">${[['','—'],['front','Front'],['cocon','Co-con']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${(cur.get(a.id)||'')===v}">${l}</button>`).join('')}</div></div>`).join('')}</div>
   <label class="f" for="whoAt">When did this change?</label><input type="datetime-local" id="whoAt" value="${dtl(Date.now())}">
   <div class="row"><button class="btn" id="whoSave">Save</button><button class="btn soft" data-close>Cancel</button></div>`);
   p.addEventListener('click',async e=>{
@@ -596,9 +601,9 @@ function editSession(id){
 function renderAlters(){const as=alters();$('#acount').textContent=`${as.length} / ${MAX}`;
   const f=new Set(curFront().map(a=>a.id)),c=new Set(curCocon().map(a=>a.id));
   $('#agrid').innerHTML=as.map(a=>`<button class="acard" data-a="${esc(a.id)}" style="--c:${safeColor(a.color)}">${av(a,72)}<b>${esc(nm(a))}</b><small>${esc(a.pronouns||'')}</small>${f.has(a.id)?'<span class="chip">Fronting</span>':c.has(a.id)?'<span class="chip">Co-con</span>':''}</button>`).join('')
-   +`<button class="acard add" id="addAlter" ${as.length>=MAX?'disabled':''}><span class="plus">+</span>${as.length>=MAX?'50 is the limit':'Add alter'}</button>`;
+   +`<button class="acard add" id="addAlter" ${as.length>=MAX?'disabled':''}><span class="plus">+</span>${as.length>=MAX?MAX+' is the limit':'Add alter'}</button>`;
   if(!as.length)$('#agrid').insertAdjacentHTML('afterbegin',`<p class="empty" style="grid-column:1/-1;margin:0">No alters yet. Add the first one, give them a colour, and their slices will show on the clock.</p>`)}
-function addAlter(){if(S.alters.size>=MAX)return toast('50 alters is the limit for now.');
+function addAlter(){if(S.alters.size>=MAX)return toast(MAX+' alters is the limit for now.');
   const used=new Set(alters().map(a=>a.color));const color=SW.find(c=>!used.has(c))||SW[S.alters.size%SW.length];
   let img='';
   const p=sheet(`<h2>New alter</h2><div class="newav"><button type="button" class="avbtn" id="naPic" aria-label="Add a picture">${avPick({name:'+',color},84)}</button><p>Tap the circle to add a picture. You can also add or change it later.</p><input type="file" accept="image/*" id="naImg" hidden></div><label class="f" for="naN">Name</label><input id="naN" maxlength="60" autocomplete="off"><p class="err" id="naErr"></p><div class="row"><button class="btn" id="naGo">Create</button><button class="btn soft" data-close>Cancel</button></div>`);
@@ -681,6 +686,7 @@ function clean(k,o){if(!o||typeof o!=='object'||typeof o.id!=='string'||!o.id||o
   if(k==='sessions'){if(!['front','cocon','sleep'].includes(o.state)||(o.state==='sleep'&&o.end==null)||!isFinite(o.start))return null;return{id:o.id,alterId:str(o.alterId,80),state:o.state,start:+o.start,end:o.end==null?null:+o.end}}
   if(!['note','todo'].includes(o.kind))return null;return{id:o.id,kind:o.kind,text:str(o.text,3000),color:NOTE.includes(o.color)?o.color:NOTE[0],from:str(o.from,80),at:+o.at||Date.now(),due:o.due?+o.due:null,done:!!o.done,tags:Array.isArray(o.tags)?o.tags.filter(t=>typeof t==='string').slice(0,50):[],seen:Object.fromEntries(Object.entries(o.seen&&typeof o.seen==='object'?o.seen:{}).filter(([k2,v])=>typeof k2==='string'&&isFinite(v)).slice(0,50).map(([k2,v])=>[k2,+v]))}}
 async function importFile(file){let j;try{j=JSON.parse(await file.text())}catch(e){return toast('That file isn’t a Prism :3 backup.')}
+  if(j&&!j.app&&Array.isArray(j.members))return importPK(j);
   if(!j||j.app!=='petalclock')return toast('That file isn’t a Prism :3 backup.');
   const data={};let n=0;for(const k in S){data[k]=(Array.isArray(j[k])?j[k]:[]).map(o=>clean(k,o)).filter(Boolean);n+=data[k].length}
   const r=await ask(`This backup has ${data.alters.length} alters, ${data.sessions.length} clock entries and ${data.notes.length} notes${data.pins.length?`, and ${data.pins.length} quick-swap pins`:''}. Merge adds them to what’s here; Replace clears everything here first.`,['Merge','Replace']);if(r<0)return;
@@ -840,14 +846,9 @@ async function sendBackup(manual){
 let bkSent=false;
 
 /* patch notes */
-const VERSION='1.5';
+const VERSION='1.0';
 const NOTES=[
- {v:'1.5',date:'Dec 18, 2026',title:'Quick swaps & Sunday backups',items:['Pin up to 5 favourite fronters or co-fronting groups at the top of the Clock. One tap swaps the front, with an Undo button in case of a mis-tap.','Every Sunday, a backup file goes to Discord along with the weekly stats (switch it off in More → Send updates). There’s also a “Send backup to Discord” button.','Patch notes like this one now pop up after updates, and they all live in More → Patch notes.']},
- {v:'1.4',date:'Dec 17, 2026',title:'Hello, Prism :3',items:['New name: Prism :3.','Profile pictures show a camera badge and “Add photo”, and you can add a picture while creating an alter.']},
- {v:'1.3',date:'Dec 17, 2026',title:'Notes, sleep & stats',items:['Tag alters in sticky notes with @. When they front or co-front, an envelope pops up with the note.','Sleep is marked automatically after 4+ hours away while someone was still fronting.','New Stats tab: fronting time per alter, front changes, average front, co-fronting and sleep, shown with sleep removed or raw. Sunday stats go to Discord.','The app’s colour follows whoever is fronting, and blends when co-fronting.']},
- {v:'1.2',date:'Dec 17, 2026',title:'More clocks & updates',items:['New 1h and 12h clock layouts, next to 24h and Week.','A little falling-into-place intro.','The glance screen shows names (tap to hide).','Front updates can be sent to Discord or ntfy.']},
- {v:'1.1',date:'Dec 17, 2026',title:'A real clock face',items:['Numbers, 15-minute ticks, day and night shading on the rim, and hour and minute hands.']},
- {v:'1.0',date:'Dec 17, 2026',title:'First version',items:['24-hour fronting clock with co-fronting bands and a co-conscious ring.','Alter profiles with colours and pictures, a sticky board with reminders, a glance screen and backups.']}];
+ {v:'1.0',date:'Dec 18, 2026',title:'Welcome to Prism :3',items:['Add your alters, colours and pictures in the Alters tab.','Tap “Update front/co-front” when someone switches, or tap a pinned quick swap.','Leave notes on the Board. Type @ to tag an alter.','See your week in the Stats tab.','Save a backup from More now and then.']}];
 const noteBlock=n=>`<div class="pn"><h3><span class="ver">v${n.v}</span>${esc(n.title)}</h3><small>${esc(n.date)}</small><ul>${n.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`;
 function notesSheet(latest){const list=latest?NOTES.slice(0,1):NOTES;
   sheet(`<h2>${latest?'What’s new in Prism :3':'Patch notes'}</h2>${list.map(noteBlock).join('')}<div class="row">${latest?'<button class="btn" data-close>Yay, got it</button><button class="btn soft" id="pnMore">See all patch notes</button>':'<button class="btn" data-close>Close</button>'}</div>`,'',()=>checkMail(500));
@@ -857,6 +858,37 @@ function patchCheck(){let seen=null;try{seen=localStorage.getItem('prism.version
   if(seen===VERSION)return;
   if(!seen&&!S.alters.size&&!S.sessions.size)return;
   if(sheetEl)return;notesSheet(true)}
+
+
+/* PluralKit import */
+async function importPK(j){
+  const mem=(j&&Array.isArray(j.members)?j.members:[]).filter(m=>m&&typeof m.id==='string');
+  if(!mem.length)return toast('No members found in that PluralKit file.');
+  const pid=m=>'pk-'+String(m.uuid||m.id).replace(/[^A-Za-z0-9_-]/g,'').slice(0,60);
+  let free=MAX-S.alters.size;const take=[],skip=[];
+  for(const m of mem){const id=pid(m);if(S.alters.has(id))take.push({m,id,old:true});else if(free>0){free--;take.push({m,id})}else skip.push(m)}
+  const map=new Map();take.forEach(t=>{map.set(t.m.id,t.id);if(t.m.uuid)map.set(t.m.uuid,t.id)});
+  const now=Date.now(),sw=(Array.isArray(j.switches)?j.switches:[]).map(x=>({t:Date.parse(x&&x.timestamp),ms:[...new Set((Array.isArray(x&&x.members)?x.members:[]).map(k=>map.get(k)).filter(Boolean))]})).filter(x=>isFinite(x.t)&&x.t<=now).sort((a,b)=>a.t-b.t);
+  const ses=[],op=new Map();
+  for(const x of sw){const here=new Set(x.ms);for(const [aid,o] of op)if(!here.has(aid)){o.end=x.t;op.delete(aid)}
+    for(const aid of here)if(!op.has(aid)){const o={id:(aid+'-'+x.t.toString(36)).slice(0,80),alterId:aid,state:'front',start:x.t,end:null};ses.push(o);op.set(aid,o)}}
+  const fresh=ses.filter(o=>!S.sessions.has(o.id)),nNew=take.filter(t=>!t.old).length;
+  const msg=`This PluralKit export has ${mem.length} members and ${sw.length} switches. ${nNew} new alters will be added${take.length-nNew?` (${take.length-nNew} are already here and stay as they are)`:''}${skip.length?`. ${skip.length} won’t fit, since Prism holds ${MAX} alters`:''}. Switches become ${fresh.length} clock entries.`;
+  const r=await ask(msg,['Import members + history','Members only']);if(r<0)return;
+  let order=Math.max(0,...alters().map(a=>a.order??0)),i=0;const pics=[];
+  toast('Importing…');
+  for(const t of take){if(t.old)continue;const m=t.m,c=typeof m.color==='string'?'#'+m.color.replace('#',''):'';
+    const notes=[typeof m.description==='string'?m.description:'',m.birthday?'Birthday: '+m.birthday:''].filter(Boolean).join('\n\n');
+    const a={id:t.id,name:String(m.display_name||m.name||'Unnamed').slice(0,60),color:/^#[0-9a-f]{6}$/i.test(c)?c:SW[(i++)%SW.length],order:++order,created:Date.parse(m.created)||Date.now(),pronouns:typeof m.pronouns==='string'?m.pronouns.slice(0,40):'',notes:notes.slice(0,3000)};
+    await put('alters',a);const u=m.avatar_url||m.webhook_avatar_url;if(typeof u==='string'&&/^https:\/\//.test(u))pics.push([t.id,u])}
+  if(r===0){let k=0;for(const o of fresh){await put('sessions',o);if(++k%100===0)toast(`Importing history… ${k} of ${fresh.length}`)}}
+  toast(`Imported ${nNew} alters${r===0?` and ${fresh.length} clock entries`:''}`);
+  if(pics.length)fetchPics(pics)}
+function picFromUrl(u){return new Promise((res,rej)=>{const img=new Image();img.crossOrigin='anonymous';const t=setTimeout(()=>rej(0),8000);
+  img.onload=()=>{clearTimeout(t);try{const c=document.createElement('canvas');c.width=c.height=128;const s=Math.min(img.naturalWidth,img.naturalHeight);c.getContext('2d').drawImage(img,(img.naturalWidth-s)/2,(img.naturalHeight-s)/2,s,s,0,0,128,128);res(c.toDataURL('image/jpeg',.8))}catch(e){rej(e)}};
+  img.onerror=()=>{clearTimeout(t);rej(0)};img.src=u})}
+async function fetchPics(list){let ok=0;for(const [id,u] of list){try{const img=await picFromUrl(u);const a=S.alters.get(id);if(a&&!okImg(a.img)){await put('alters',{...a,img});ok++}}catch(e){}}
+  toast(ok?`Added ${ok} of ${list.length} profile pictures`:'Profile pictures couldn’t be copied over. You can add them by hand.')}
 
 /* events */
 function bind(){
@@ -912,6 +944,7 @@ function bind(){
   $('#pill').onclick=()=>{$('#pill').hidden=true;go('now')};
   $('#expJson').onclick=exportJson;$('#expCsv').onclick=exportCsv;
   $('#impFile').onchange=e=>{const f=e.target.files[0];e.target.value='';f&&importFile(f)};
+  $('#pkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text())}catch(x){return toast('That file isn’t a PluralKit export.')}importPK(j)};
   addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#mail').hidden){mailI=mailQ.length;nextMail()}else if(sheetEl)closeSheet();else if(!$('#glance').hidden)$('#gx').click()}});
 }
 
