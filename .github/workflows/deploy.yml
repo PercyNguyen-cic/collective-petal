@@ -1,0 +1,31 @@
+name: Deploy to Neocities
+
+# Runs every time you push to main (and you can also run it by hand
+# from the Actions tab with "Run workflow").
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# If you push twice quickly, only the newest deploy runs.
+concurrency:
+  group: deploy-to-neocities
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Neocities
+        uses: bcomnes/deploy-to-neocities@v3
+        with:
+          # The key lives in GitHub: Settings > Secrets and variables > Actions
+          api_token: ${{ secrets.NEOCITIES_API_TOKEN }}
+          # Only this folder gets uploaded. Put the website files in it.
+          dist_dir: public
+          # true would delete files on Neocities that aren't in public/
+          cleanup: false
