@@ -69,6 +69,7 @@ label.f{display:block;font-size:14px;color:var(--mute);font-weight:800;margin:14
 </div></header>
 <button class="pill" id="pill" hidden></button>
 <div class="toast" id="toast" role="status" hidden></div>
+<div class="undo" id="undo" role="status" hidden><span id="undoTxt"></span><button id="undoBtn">Undo</button></div>
 
 <main class="wrap">
 
@@ -99,6 +100,28 @@ label.f{display:block;font-size:14px;color:var(--mute);font-weight:800;margin:14
 .lg.co{background:conic-gradient(#f4a7b9 0 50%,#a7c7e7 0)}
 .lg.cc{background:none;border:3px solid #b8a9e3}
 .lg.sl{background:repeating-linear-gradient(45deg,#2b244055 0 3px,#2b244022 3px 6px)}
+.qs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px;scrollbar-width:none}
+.qs::-webkit-scrollbar{display:none}
+.qs:empty{display:none}
+.qs button{flex:none;display:flex;align-items:center;gap:8px;min-height:48px;padding:5px 14px 5px 6px;border-radius:999px;background:var(--card);font-weight:800;font-size:14.5px;border:2px solid transparent;white-space:nowrap}
+.qs button.on{border-color:var(--acc)}
+.qs button.add{padding:5px 14px;color:var(--mute);border:2px dashed var(--line);background:none}
+.qs .avs .av{border-width:2px}
+.qs .avs .av+.av{margin-left:-10px}
+.undo{position:fixed;bottom:calc(100px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:41;background:var(--ink);color:var(--bg);border-radius:999px;padding:6px 6px 6px 18px;display:flex;align-items:center;gap:12px;font-weight:700;width:max-content;max-width:min(92vw,520px)}
+.undo[hidden]{display:none}
+.undo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.undo button{flex:none;min-height:40px;padding:4px 16px;border-radius:999px;background:var(--bg);color:var(--ink);font-weight:800}
+.pinrow{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:18px;padding:8px 8px 8px 12px;margin-top:8px}
+.pinrow b{flex:1}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px}
+.pick button{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:16px;padding:6px 10px 6px 6px;border:2px solid transparent;font-weight:800;text-align:left;min-height:48px}
+.pick button[aria-pressed=true]{border-color:var(--acc);background:var(--track)}
+.pn h3{font-size:19px;margin:18px 0 4px;display:flex;align-items:center;gap:8px}
+.pn .ver{font-family:var(--hd);font-size:13px;background:var(--acc);color:#fff;border-radius:999px;padding:2px 10px}
+.pn ul{margin:6px 0 0;padding-left:20px}
+.pn li{margin:4px 0}
+.pn small{color:var(--mute);font-weight:700}
 .notice{background:var(--card);border-radius:20px;padding:12px 14px;margin:10px 0 4px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;border:2px solid var(--line)}
 .notice[hidden]{display:none}
 .notice p{margin:0;flex:1 1 200px;font-weight:700}
@@ -130,6 +153,7 @@ h2.sec{font-size:22px;margin:26px 0 10px}
   <div id="dayView">
     <div class="notice" id="weekCard" hidden></div><div class="notice" id="sleepCard" hidden></div>
     <div class="nowcard drop" id="nowCard" style="--d:0"></div>
+    <div class="qs drop" id="qs" style="--d:1"></div>
     <div class="clockBox"><svg id="clock" viewBox="-124 -124 248 248" role="img" aria-label="24-hour fronting clock"></svg></div>
     <p class="detail drop" style="--d:6" id="detail">Tap a slice to see who was there.</p>
     <div class="acts drop" style="--d:7"><button class="btn" id="whoBtn">Update front/<wbr>co&#8209;front</button><button class="btn soft" id="pastBtn">Add past entry</button></div>
@@ -246,9 +270,11 @@ h2.sec{font-size:22px;margin:26px 0 10px}
       <p class="err" id="sendNote" hidden>This only works on the Neocities version. The Claude test page can’t send messages to other apps.</p>
       <label class="f" for="hook">Discord webhook link</label><input id="hook" type="url" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…">
       <label class="f" for="ntfy">ntfy topic (backup, optional)</label><input id="ntfy" autocomplete="off" spellcheck="false" placeholder="a long secret name, like petal-7fq2xk9">
-      <div class="row" style="margin-top:14px"><button class="btn" id="sendSave">Save</button><button class="btn soft" id="sendTest">Send a test</button></div></div>
-    <div class="card"><h3>Backup</h3><p class="mute">Save everything to a file, or bring a backup back in.</p>
-      <div class="row"><button class="btn" id="expJson">Export backup</button><button class="btn soft" id="expCsv">Front history (.csv)</button><label class="btn soft" style="display:inline-flex;align-items:center">Import backup<input type="file" id="impFile" accept=".json,application/json" hidden></label></div></div>
+      <div class="row" style="margin-top:14px"><button class="btn" id="sendSave">Save</button><button class="btn soft" id="sendTest">Send a test</button></div>
+      <label class="sw2" style="margin-top:8px"><input type="checkbox" id="sendBackup"> Also send a backup file to Discord every Sunday</label></div>
+    <div class="card"><h3>Backup</h3><p class="mute">Save everything to a file, or bring a backup back in. To restore a backup from Discord, download the file there, then tap Import backup.</p>
+      <div class="row"><button class="btn soft" id="bkDiscord">Send backup to Discord</button><button class="btn" id="expJson">Export backup</button><button class="btn soft" id="expCsv">Front history (.csv)</button><label class="btn soft" style="display:inline-flex;align-items:center">Import backup<input type="file" id="impFile" accept=".json,application/json" hidden></label></div></div>
+    <div class="card"><h3>Patch notes</h3><p class="mute" id="verTxt"></p><button class="btn soft" id="pnAll">See all patch notes</button></div>
     <div class="card"><h3>Sync</h3><p id="syncTxt" class="mute">Connecting…</p></div>
   </div>
 </section>
@@ -340,7 +366,7 @@ const MAX=50,TAU=Math.PI*2;
 const SW=['#f4a7b9','#f7c59f','#f9e79f','#c5e1a5','#a8e6cf','#9fd8df','#a7c7e7','#b8a9e3','#d7aefb','#f2b5d4','#e6b89c','#cdb4db','#ffd6a5','#bde0fe','#caffbf','#ffadad'];
 const NOTE=['#fff1a8','#ffd3e1','#d4f0c9','#cfe6ff','#e6d8ff','#ffe0c2'];
 const FIELDS=[['roles','Roles'],['likes','Likes'],['dislikes','Dislikes'],['triggers','Triggers & things to avoid'],['comfort','Comfort & grounding'],['signs','How to tell they\'re fronting'],['notes','Notes']];
-const S={alters:new Map(),sessions:new Map(),notes:new Map()};
+const S={alters:new Map(),sessions:new Map(),notes:new Map(),pins:new Map()};
 const mine=new Map();
 let db=null,live={},sync='loading',profileId=null,noteColor=NOTE[0],curSegs={f:[],c:[]},showInit=false,raf=0;
 
@@ -386,7 +412,7 @@ function subscribe(){
         if(col==='sessions'&&live[col]&&!d.metadata.hasPendingWrites&&!(mine.get(id)>Date.now()-20000))switched=true;
         S[col].set(id,o);
       }
-      if(!snap.metadata.fromCache){const first=!live[col];live[col]=true;clearTimeout(timer);if(Object.keys(live).length===3){if(sync!=='live'){setSync('live');setTimeout(()=>{checkSleep();weeklyCheck();checkMail(1200)},50)}}}
+      if(!snap.metadata.fromCache){const first=!live[col];live[col]=true;clearTimeout(timer);if(Object.keys(live).length===Object.keys(S).length){if(sync!=='live'){setSync('live');setTimeout(()=>{checkSleep();weeklyCheck();patchCheck();checkMail(1600)},50)}}}
       if(switched)ping();
       render();
     },()=>{clearTimeout(timer);setSync('err')});
@@ -485,7 +511,7 @@ function renderNow(){
   if(wk){$('#week').innerHTML=Array.from({length:7},(_,i)=>{const d=addDays(st.day,i),tot=segs(d,addDays(d,1),'front').reduce((x,s)=>x+s.z-s.a,0);
       return `<button data-d="${d}" class="${d===today?'today':''}" style="--d:${i}"><svg viewBox="-124 -124 248 248" aria-hidden="true">${clockSVG(d,'day',true)}</svg><b>${esc(new Date(d).toLocaleDateString([],{weekday:'short',day:'numeric'}))}</b><span>${d>now?'—':dur(tot)+' logged'}</span></button>`}).join('');
     return}
-  renderNotices();
+  renderNotices();renderQS(cur);
   $('#clock').innerHTML=clockSVG(st.day,v,false);
   const c=$('#nowCard');
   if(!S.alters.size)c.innerHTML=`<span class="t"><small>Getting started</small><b>Add alters in the Alters tab</b></span>`;
@@ -650,13 +676,14 @@ function exportCsv(){const q=v=>`"${String(v).replace(/"/g,'""')}"`,now=Date.now
   saveFile(`prism-front-history-${stamp()}.csv`,['Alter,State,Start,End,Minutes',...rows].join('\n'))}
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 function clean(k,o){if(!o||typeof o!=='object'||typeof o.id!=='string'||!o.id||o.id.length>80||!/^[\w.~:@+-]+$/.test(o.id))return null;
+  if(k==='pins'){const ids=Array.isArray(o.ids)?o.ids.filter(t=>typeof t==='string').slice(0,4):[];return ids.length?{id:o.id,ids,order:+o.order||0}:null}
   if(k==='alters'){const a={id:o.id,name:str(o.name,60)||'Unnamed',color:safeColor(o.color),order:+o.order||0,created:+o.created||Date.now(),pronouns:str(o.pronouns,40),age:str(o.age,30)};FIELDS.forEach(([f])=>a[f]=str(o[f],3000));if(okImg(o.img))a.img=o.img;return a}
   if(k==='sessions'){if(!['front','cocon','sleep'].includes(o.state)||(o.state==='sleep'&&o.end==null)||!isFinite(o.start))return null;return{id:o.id,alterId:str(o.alterId,80),state:o.state,start:+o.start,end:o.end==null?null:+o.end}}
   if(!['note','todo'].includes(o.kind))return null;return{id:o.id,kind:o.kind,text:str(o.text,3000),color:NOTE.includes(o.color)?o.color:NOTE[0],from:str(o.from,80),at:+o.at||Date.now(),due:o.due?+o.due:null,done:!!o.done,tags:Array.isArray(o.tags)?o.tags.filter(t=>typeof t==='string').slice(0,50):[],seen:Object.fromEntries(Object.entries(o.seen&&typeof o.seen==='object'?o.seen:{}).filter(([k2,v])=>typeof k2==='string'&&isFinite(v)).slice(0,50).map(([k2,v])=>[k2,+v]))}}
 async function importFile(file){let j;try{j=JSON.parse(await file.text())}catch(e){return toast('That file isn’t a Prism :3 backup.')}
   if(!j||j.app!=='petalclock')return toast('That file isn’t a Prism :3 backup.');
   const data={};let n=0;for(const k in S){data[k]=(Array.isArray(j[k])?j[k]:[]).map(o=>clean(k,o)).filter(Boolean);n+=data[k].length}
-  const r=await ask(`This backup has ${data.alters.length} alters, ${data.sessions.length} clock entries and ${data.notes.length} notes. Merge adds them to what’s here; Replace clears everything here first.`,['Merge','Replace']);if(r<0)return;
+  const r=await ask(`This backup has ${data.alters.length} alters, ${data.sessions.length} clock entries and ${data.notes.length} notes${data.pins.length?`, and ${data.pins.length} quick-swap pins`:''}. Merge adds them to what’s here; Replace clears everything here first.`,['Merge','Replace']);if(r<0)return;
   toast('Importing…');
   if(r===1)for(const k in S)for(const id of[...S[k].keys()])await del(k,id);
   for(const k in S)for(const o of data[k]){if(k==='alters'&&!S.alters.has(o.id)&&S.alters.size>=MAX)continue;await put(k,o)}
@@ -696,7 +723,7 @@ function renderNotices(){
   const sc=$('#sleepCard'),sl=sleepNote&&S.sessions.get(sleepNote);
   sc.hidden=!sl;if(sl)sc.innerHTML=`${MOON}<p>Marked ${esc(fmtT(sl.start))} – ${esc(fmtT(sl.end))} as sleep.</p><button class="btn" data-sa="ok">OK</button><button class="btn soft" data-sa="change">Change</button><button class="btn soft" data-sa="no">Wasn’t sleep</button>`;
   const wc=$('#weekCard');wc.hidden=statsBanner==null;
-  if(statsBanner!=null)wc.innerHTML=`<p>Stats for ${esc(weekLbl(statsBanner))} are ready.</p><button class="btn" data-wa="view">View</button><button class="btn soft" data-wa="x" aria-label="Dismiss">×</button>`}
+  if(statsBanner!=null)wc.innerHTML=`<p>Stats for ${esc(weekLbl(statsBanner))} are ready.${bkSent?' A backup file was sent to Discord too.':' It’s a good moment to save a backup.'}</p><button class="btn" data-wa="view">View</button>${bkSent?'':'<button class="btn soft" data-wa="bk">Export backup</button>'}<button class="btn soft" data-wa="x" aria-label="Dismiss">×</button>`}
 
 /* stats */
 const weekLbl=ws=>{const o={month:'short',day:'numeric'};return new Date(ws).toLocaleDateString([],o)+' – '+new Date(addDays(ws,6)).toLocaleDateString([],o)};
@@ -739,7 +766,8 @@ function statsDue(){const now=Date.now(),ws=weekStart(now);return now>=addHours(
 function weeklyCheck(){const target=statsDue();let sent=null;try{sent=localStorage.getItem('petalclock.statsSent')}catch(e){}
   if(sent&&+sent>=target)return;const x=weekStats(target);
   try{localStorage.setItem('petalclock.statsSent',String(target))}catch(e){}
-  if(!x.per.size&&!x.sleep)return;statsBanner=target;render();sendStats(target,false)}
+  if(!x.per.size&&!x.sleep)return;statsBanner=target;bkSent=false;render();
+  (async()=>{await sendStats(target,false);const c=sendCfg();if(!window.claude&&okHook(c.hook)&&c.backup!==false){bkSent=await sendBackup(false);render()}})()}
 
 /* tagged notes */
 function findTags(t){const low=t.toLowerCase();return alters().filter(a=>{const n='@'+nm(a).toLowerCase();let i=low.indexOf(n);while(i>=0){const c=low[i+n.length];if(c===undefined||!/[\p{L}\p{N}_]/u.test(c))return true;i=low.indexOf(n,i+1)}return false}).map(a=>a.id)}
@@ -763,18 +791,86 @@ function showMail(swap){const {id,t}=mailQ[mailI],n=S.notes.get(id);if(!n)return
   put('notes',{...n,seen:{...(n.seen||{}),[t]:Date.now()}})}
 function nextMail(){mailI++;if(mailI<mailQ.length)showMail(true);else{$('#mail').hidden=true;mailQ=[];checkMail(400)}}
 
+
+/* quick swap */
+function renderQS(cur){const el=$('#qs');if(!S.alters.size||!cur){el.innerHTML='';return}
+  const pins=[...S.pins.values()].filter(p=>p.ids.some(i=>S.alters.has(i))).sort((a,b)=>(a.order||0)-(b.order||0)),now=new Set(curFront().map(a=>a.id));
+  el.innerHTML=pins.map(p=>{const as=p.ids.filter(i=>S.alters.has(i)).map(A),on=as.length===now.size&&as.every(a=>now.has(a.id));
+    return `<button data-pin="${esc(p.id)}" class="${on?'on':''}" aria-pressed="${on}" aria-label="Swap to ${esc(as.map(nm).join(' and '))}"><span class="avs">${as.map(a=>av(a,34)).join('')}</span>${esc(as.map(nm).join(' & '))}</button>`}).join('')
+   +`<button class="add" type="button">${pins.length?'Edit pins':'+ Pin quick swaps'}</button>`}
+let undoRec=null,undoT;
+async function swapTo(ids){ids=ids.filter(i=>S.alters.has(i));if(!ids.length)return;
+  const now=Date.now(),was=curSig(),want=new Set(ids),rec={made:[],ended:[]};
+  if(curFront().length===want.size&&curFront().every(a=>want.has(a.id)))return toast('They’re already fronting');
+  for(const s of open()){if((s.state==='front'&&!want.has(s.alterId))||(s.state==='cocon'&&want.has(s.alterId))){rec.ended.push(s);await put('sessions',{...s,end:Math.max(now,s.start)})}}
+  for(const id of ids)if(!open().some(s=>s.alterId===id&&s.state==='front')){const o={id:uid(),alterId:id,state:'front',start:now,end:null};rec.made.push(o.id);await put('sessions',o)}
+  undoRec=rec;const u=$('#undo');$('#undoTxt').textContent=(ids.length>1?'Co-fronting: ':'Fronting: ')+ids.map(i=>nm(A(i))).join(' & ');u.hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{u.hidden=true;undoRec=null},6000);
+  if(curSig()!==was){sendUpdate();checkMail()}}
+async function undoSwap(){const r=undoRec;undoRec=null;$('#undo').hidden=true;if(!r)return;const was=curSig();
+  for(const id of r.made)await del('sessions',id);for(const s of r.ended)await put('sessions',{...s,end:null});
+  toast('Undone');if(curSig()!==was)sendUpdate()}
+function pinSheet(){
+  const pins=()=>[...S.pins.values()].sort((a,b)=>(a.order||0)-(b.order||0));let pick=new Set();
+  const p=sheet(`<h2>Quick swaps</h2><p class="mute">Pin up to 5 alters or co-fronting groups. Tapping a pin on the Clock makes exactly them the front, with an Undo just in case.</p><div id="pinList"></div>
+   <h3 style="font-size:18px;margin-top:18px">New pin</h3><p class="mute" style="margin:2px 0 0;font-size:14px">Pick 1 alter, or up to 4 for a co-fronting group.</p>
+   <div class="pick" id="pinPick">${alters().map(a=>`<button type="button" data-p="${esc(a.id)}" aria-pressed="false">${av(a,32)}${esc(nm(a))}</button>`).join('')}</div>
+   <p class="err" id="pinErr"></p><div class="row"><button class="btn" id="pinAdd">Add pin</button><button class="btn soft" data-close>Done</button></div>`);
+  const list=()=>{const ps=pins();p.querySelector('#pinList').innerHTML=ps.length?ps.map(x=>`<div class="pinrow"><span class="avs">${x.ids.filter(i=>S.alters.has(i)).map(i=>av(A(i),30)).join('')}</span><b>${esc(x.ids.filter(i=>S.alters.has(i)).map(i=>nm(A(i))).join(' & ')||'Removed alters')}</b><button class="x" data-rm="${esc(x.id)}" aria-label="Remove pin">×</button></div>`).join(''):'<p class="mute" style="margin:10px 0 0">No pins yet.</p>';
+    p.querySelector('#pinAdd').disabled=ps.length>=5};
+  list();
+  p.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-p]');if(b){const id=b.dataset.p;if(pick.has(id))pick.delete(id);else if(pick.size<4)pick.add(id);else{p.querySelector('#pinErr').textContent='4 alters is the most for one pin.';return}
+      p.querySelector('#pinErr').textContent='';p.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',pick.has(x.dataset.p)));return}
+    const rm=e.target.closest('[data-rm]');if(rm){await del('pins',rm.dataset.rm);list();return}
+    if(e.target.closest('#pinAdd')){if(!pick.size)return p.querySelector('#pinErr').textContent='Pick at least one alter.';
+      const ids=alters().map(a=>a.id).filter(i=>pick.has(i)),key=ids.join();if(pins().some(x=>x.ids.join()===key))return p.querySelector('#pinErr').textContent='That pin already exists.';
+      await put('pins',{id:uid(),ids,order:Math.max(0,...pins().map(x=>x.order||0))+1});pick=new Set();p.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed','false'));list()}})}
+
+/* backup file to Discord */
+function backupJson(){const o={app:'petalclock',version:1,exported:new Date().toISOString()};for(const k in S)o[k]=[...S[k].values()];return JSON.stringify(o)}
+async function sendBackup(manual){
+  if(window.claude){manual&&toast('Sending only works on the Neocities version.');return false}
+  const c=sendCfg();if(!okHook(c.hook)){manual&&toast('Add a Discord webhook link in Send updates first.');return false}
+  const data=backupJson();if(data.length>9.5e6){toast('The backup is too big for Discord. Use Export backup instead.');return false}
+  const fd=new FormData(),name=`prism-backup-${stamp()}.json`;
+  fd.append('payload_json',JSON.stringify({content:`Prism :3 backup · ${new Date().toLocaleString()}\nKeep this file safe. To restore: download it, then More → Import backup.`,username:'Prism :3',allowed_mentions:{parse:[]},attachments:[{id:0,filename:name}]}));
+  fd.append('files[0]',new Blob([data],{type:'application/json'}),name);
+  try{const r=await fetch(c.hook,{method:'POST',body:fd});if(!r.ok)throw 0;if(manual)toast('Backup sent to Discord');return true}
+  catch(e){toast('The backup couldn’t be sent to Discord. Try Export backup instead.');return false}}
+let bkSent=false;
+
+/* patch notes */
+const VERSION='1.5';
+const NOTES=[
+ {v:'1.5',date:'Dec 18, 2026',title:'Quick swaps & Sunday backups',items:['Pin up to 5 favourite fronters or co-fronting groups at the top of the Clock. One tap swaps the front, with an Undo button in case of a mis-tap.','Every Sunday, a backup file goes to Discord along with the weekly stats (switch it off in More → Send updates). There’s also a “Send backup to Discord” button.','Patch notes like this one now pop up after updates, and they all live in More → Patch notes.']},
+ {v:'1.4',date:'Dec 17, 2026',title:'Hello, Prism :3',items:['New name: Prism :3.','Profile pictures show a camera badge and “Add photo”, and you can add a picture while creating an alter.']},
+ {v:'1.3',date:'Dec 17, 2026',title:'Notes, sleep & stats',items:['Tag alters in sticky notes with @. When they front or co-front, an envelope pops up with the note.','Sleep is marked automatically after 4+ hours away while someone was still fronting.','New Stats tab: fronting time per alter, front changes, average front, co-fronting and sleep, shown with sleep removed or raw. Sunday stats go to Discord.','The app’s colour follows whoever is fronting, and blends when co-fronting.']},
+ {v:'1.2',date:'Dec 17, 2026',title:'More clocks & updates',items:['New 1h and 12h clock layouts, next to 24h and Week.','A little falling-into-place intro.','The glance screen shows names (tap to hide).','Front updates can be sent to Discord or ntfy.']},
+ {v:'1.1',date:'Dec 17, 2026',title:'A real clock face',items:['Numbers, 15-minute ticks, day and night shading on the rim, and hour and minute hands.']},
+ {v:'1.0',date:'Dec 17, 2026',title:'First version',items:['24-hour fronting clock with co-fronting bands and a co-conscious ring.','Alter profiles with colours and pictures, a sticky board with reminders, a glance screen and backups.']}];
+const noteBlock=n=>`<div class="pn"><h3><span class="ver">v${n.v}</span>${esc(n.title)}</h3><small>${esc(n.date)}</small><ul>${n.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`;
+function notesSheet(latest){const list=latest?NOTES.slice(0,1):NOTES;
+  sheet(`<h2>${latest?'What’s new in Prism :3':'Patch notes'}</h2>${list.map(noteBlock).join('')}<div class="row">${latest?'<button class="btn" data-close>Yay, got it</button><button class="btn soft" id="pnMore">See all patch notes</button>':'<button class="btn" data-close>Close</button>'}</div>`,'',()=>checkMail(500));
+  const m=sheetEl&&sheetEl.querySelector('#pnMore');if(m)m.onclick=()=>notesSheet(false)}
+function patchCheck(){let seen=null;try{seen=localStorage.getItem('prism.version')}catch(e){}
+  try{localStorage.setItem('prism.version',VERSION)}catch(e){}
+  if(seen===VERSION)return;
+  if(!seen&&!S.alters.size&&!S.sessions.size)return;
+  if(sheetEl)return;notesSheet(true)}
+
 /* events */
 function bind(){
   document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');b&&go(b.dataset.tab)});
   $('#prev').onclick=()=>{st.day=stepWin(st.view,st.day,-1);resetDetail();render()};
   $('#next').onclick=()=>{const n=stepWin(st.view,st.day,1);if(n<=Date.now())st.day=n;resetDetail();render()};
-  const sc=sendCfg();$('#hook').value=sc.hook||'';$('#ntfy').value=sc.ntfy||'';
+  const sc=sendCfg();$('#hook').value=sc.hook||'';$('#ntfy').value=sc.ntfy||'';$('#sendBackup').checked=sc.backup!==false;
   if(window.claude){$('#sendNote').hidden=false;['#hook','#ntfy','#sendSave','#sendTest'].forEach(q=>$(q).disabled=true)}
   $('#sendSave').onclick=()=>{const hook=$('#hook').value.trim(),nt=$('#ntfy').value.trim();
     if(hook&&!okHook(hook))return toast('That doesn’t look like a Discord webhook link.');
     if(nt&&!okTopic(nt))return toast('ntfy topics can only use letters, numbers, - and _.');
-    try{localStorage.setItem('petalclock.send',JSON.stringify({hook,ntfy:nt}));toast('Saved on this phone')}catch(e){toast('Couldn’t save on this phone.')}};
+    try{localStorage.setItem('petalclock.send',JSON.stringify({hook,ntfy:nt,backup:$('#sendBackup').checked}));toast('Saved on this phone')}catch(e){toast('Couldn’t save on this phone.')}};
   $('#sendTest').onclick=()=>sendUpdate(true);
+  $('#sendBackup').onchange=e=>{const c=sendCfg();c.backup=e.target.checked;try{localStorage.setItem('petalclock.send',JSON.stringify(c))}catch(x){}};
   document.querySelector('.tog').onclick=e=>{const b=e.target.closest('[data-v]');b&&b.dataset.v!==st.view&&setView(b.dataset.v)};
   $('#week').onclick=e=>{const b=e.target.closest('[data-d]');if(b){st.day=+b.dataset.d;st.view='day';resetDetail();intro();render()}};
   $('#clock').onclick=e=>{const p=e.target.closest('[data-k]');if(p)showDetail(p.dataset.k)};
@@ -794,7 +890,13 @@ function bind(){
   $('#autoSleep').checked=autoSleepOn();$('#autoSleep').onchange=e=>{try{localStorage.setItem('petalclock.autosleep',e.target.checked?'1':'0')}catch(x){}};
   $('#sleepCard').onclick=e=>{const b=e.target.closest('[data-sa]');if(!b)return;const id=sleepNote;sleepNote=null;
     if(b.dataset.sa==='change')editSession(id);else if(b.dataset.sa==='no'){del('sessions',id);toast('Removed')}render()};
-  $('#weekCard').onclick=e=>{const b=e.target.closest('[data-wa]');if(!b)return;const w=statsBanner;statsBanner=null;if(b.dataset.wa==='view'){st.sw=w;go('stats')}else render()};
+  $('#weekCard').onclick=e=>{const b=e.target.closest('[data-wa]');if(!b)return;if(b.dataset.wa==='bk'){exportJson();return}const w=statsBanner;statsBanner=null;if(b.dataset.wa==='view'){st.sw=w;go('stats')}else render()};
+  $('#qs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pin)swapTo(S.pins.get(b.dataset.pin)?.ids||[]);else pinSheet()};
+  $('#undoBtn').onclick=undoSwap;
+  $('#bkDiscord').onclick=()=>sendBackup(true);
+  $('#pnAll').onclick=()=>notesSheet(false);
+  $('#verTxt').textContent=`You’re on version ${VERSION} (${NOTES[0].date}).`;
+  if(window.claude){$('#bkDiscord').disabled=true;$('#sendBackup').disabled=true}
   document.addEventListener('visibilitychange',()=>{if(document.hidden)seenSet();else{checkSleep();weeklyCheck();checkMail(1200)}});
   addEventListener('pagehide',seenSet);
   $('#notes').onclick=async e=>{const b=e.target.closest('[data-dn]');if(b&&(await ask('Remove this note?',['Remove']))===0)del('notes',b.dataset.dn)};
@@ -819,7 +921,7 @@ function start(d){
   st.sw=weekStart(d&&d.sw||Date.now());if(d&&d.sm==='raw')st.sm='raw';
   window.claude?.hot?.snapshot?.(()=>({tab:st.tab,day:st.day,view:st.view,sw:st.sw,sm:st.sm}));
   (async()=>{try{db=window.claude?await window.claude.use('db'):null}catch(e){db=null}
-    if(db){for(const k in S)S[k].clear();setSync('loading');render();subscribe()}else{setSync('local');checkSleep();weeklyCheck();checkMail(1200)}})();
+    if(db){for(const k in S)S[k].clear();setSync('loading');render();subscribe()}else{setSync('local');checkSleep();weeklyCheck();patchCheck();checkMail(1600)}})();
   setInterval(()=>{if(!document.hidden){render();seenSet()}},60000);
 }
 const H=window.claude?.hot;
