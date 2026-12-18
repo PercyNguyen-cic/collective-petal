@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Petal clock</title>
+<title>Prism :3</title>
 <meta name="theme-color" content="#fdf2f6">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Petal clock">
+<meta name="apple-mobile-web-app-title" content="Prism :3">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="claude:search" content="A cozy pastel app for a plural system to track who is fronting. A 24-hour pie clock colours each slice by who fronted, splits co-fronting into bands and shows co-conscious alters as a thin outer ring. It also holds alter profiles, a sticky-note board with reminders, a discreet full-screen colour glance, and backup export. Similar to a front tracker or system journal.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -64,7 +64,7 @@ label.f{display:block;font-size:14px;color:var(--mute);font-weight:800;margin:14
 .toast[hidden]{display:none}
 </style>
 <header class="top"><div class="wrap">
-  <h1><svg class="logo" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 0V-11A11 11 0 0 1 11 0Z" fill="#f4a7b9"/><path d="M0 0H11A11 11 0 0 1 0 11Z" fill="#b8a9e3"/><path d="M0 0V11A11 11 0 0 1-11 0Z" fill="#a8e6cf"/><path d="M0 0H-11A11 11 0 0 1 0-11Z" fill="#ffd6a5"/></svg>Petal clock</h1>
+  <h1><svg class="logo" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0 0V-11A11 11 0 0 1 11 0Z" fill="#f4a7b9"/><path d="M0 0H11A11 11 0 0 1 0 11Z" fill="#b8a9e3"/><path d="M0 0V11A11 11 0 0 1-11 0Z" fill="#a8e6cf"/><path d="M0 0H-11A11 11 0 0 1 0-11Z" fill="#ffd6a5"/></svg>Prism :3</h1>
   <div class="dots" id="topDots" aria-label="Who is here now"></div>
 </div></header>
 <button class="pill" id="pill" hidden></button>
@@ -275,6 +275,15 @@ h2.sec{font-size:22px;margin:26px 0 10px}
 .prof{padding:0;overflow:auto}
 .phead{background:var(--c);padding:22px 18px 18px;display:flex;gap:14px;align-items:center;border-radius:28px 28px 0 0;color:#3b2e3a}
 .phead .av{cursor:pointer}
+.avbtn{position:relative;border-radius:50%;flex:none;display:block}
+.avbtn .ov{position:absolute;inset:3px;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:1px;background:#3b2e3a99;color:#fff;font-size:11.5px;font-weight:800;line-height:1.1;opacity:0;transition:opacity .2s}
+.avbtn .ov.on{opacity:1;background:#ffffff6b;color:#3b2e3a;padding-bottom:9px}
+.avbtn:hover .ov,.avbtn:focus-visible .ov{opacity:1}
+.avbtn .ov svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.avbtn .cam{position:absolute;right:-3px;bottom:-3px;width:32px;height:32px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:0 2px 8px #0003;border:2px solid var(--line)}
+.avbtn .cam svg{width:17px;height:17px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.newav{display:flex;align-items:center;gap:14px;margin-top:10px}
+.newav p{margin:0;color:var(--mute);font-size:14px}
 .phead input{font-family:var(--hd);font-size:24px;font-weight:600;background:#ffffffb0;border-color:transparent;color:#3b2e3a}
 .pbody{padding:6px 18px 22px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
@@ -505,8 +514,8 @@ function updateText(){const f=curFront(),c=curCocon();
   return (f.length?(f.length>1?'Co-fronting: ':'Fronting: ')+f.map(nm).join(' & '):'No one logged as fronting')+(c.length?' · Co-con: '+c.map(nm).join(', '):'')+' · '+fmtT(Date.now())}
 async function sendUpdate(test){
   if(window.claude)return test&&toast('Sending only works on the Neocities version.');
-  const cfg=sendCfg(),msg=(test?'Test from Petal clock · ':'')+updateText(),jobs=[];
-  if(okHook(cfg.hook))jobs.push(fetch(cfg.hook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:msg,username:'Petal clock',allowed_mentions:{parse:[]}})}).then(r=>{if(!r.ok)throw new Error(r.status)}));
+  const cfg=sendCfg(),msg=(test?'Test from Prism :3 · ':'')+updateText(),jobs=[];
+  if(okHook(cfg.hook))jobs.push(fetch(cfg.hook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:msg,username:'Prism :3',allowed_mentions:{parse:[]}})}).then(r=>{if(!r.ok)throw new Error(r.status)}));
   if(okTopic(cfg.ntfy))jobs.push(fetch('https://ntfy.sh/'+cfg.ntfy,{method:'POST',body:msg,headers:{Title:'Front update'}}).then(r=>{if(!r.ok)throw new Error(r.status)}));
   if(!jobs.length)return test&&toast('Add a Discord webhook link or an ntfy topic first.');
   const bad=(await Promise.allSettled(jobs)).filter(r=>r.status==='rejected').length;
@@ -565,17 +574,22 @@ function renderAlters(){const as=alters();$('#acount').textContent=`${as.length}
   if(!as.length)$('#agrid').insertAdjacentHTML('afterbegin',`<p class="empty" style="grid-column:1/-1;margin:0">No alters yet. Add the first one, give them a colour, and their slices will show on the clock.</p>`)}
 function addAlter(){if(S.alters.size>=MAX)return toast('50 alters is the limit for now.');
   const used=new Set(alters().map(a=>a.color));const color=SW.find(c=>!used.has(c))||SW[S.alters.size%SW.length];
-  const p=sheet(`<h2>New alter</h2><label class="f" for="naN">Name</label><input id="naN" maxlength="60" autocomplete="off"><p class="err" id="naErr"></p><div class="row"><button class="btn" id="naGo">Create</button><button class="btn soft" data-close>Cancel</button></div>`);
+  let img='';
+  const p=sheet(`<h2>New alter</h2><div class="newav"><button type="button" class="avbtn" id="naPic" aria-label="Add a picture">${avPick({name:'+',color},84)}</button><p>Tap the circle to add a picture. You can also add or change it later.</p><input type="file" accept="image/*" id="naImg" hidden></div><label class="f" for="naN">Name</label><input id="naN" maxlength="60" autocomplete="off"><p class="err" id="naErr"></p><div class="row"><button class="btn" id="naGo">Create</button><button class="btn soft" data-close>Cancel</button></div>`);
   const go=()=>{const n=$('#naN').value.trim();if(!n)return $('#naErr').textContent='Give them a name (it can be changed later).';
-    const id=uid(),max=Math.max(0,...alters().map(a=>a.order??0));put('alters',{id,name:n,color,order:max+1,created:Date.now()});closeSheet();profile(id)};
+    const id=uid(),max=Math.max(0,...alters().map(a=>a.order??0));put('alters',{id,name:n,color,order:max+1,created:Date.now(),...(img?{img}:{})});closeSheet();profile(id)};
+  p.querySelector('#naPic').onclick=()=>p.querySelector('#naImg').click();
+  p.querySelector('#naImg').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{img=await thumb(f);p.querySelector('#naPic').innerHTML=avPick({name:$('#naN').value,color,img},84);p.querySelector('#naPic').setAttribute('aria-label','Change picture')}catch(x){toast('That picture couldn’t be read. Try a JPEG or PNG.')}};
   p.querySelector('#naGo').onclick=go;p.querySelector('#naN').onkeydown=e=>{if(e.key==='Enter')go()}}
+const CAM=`<svg viewBox="0 0 24 24"><path d="M3.5 8.5h3.2l1.8-2.8h7l1.8 2.8h3.2v10.8h-17z"/><circle cx="12" cy="13.6" r="3.6"/></svg>`;
+function avPick(a,size){const has=okImg(a.img);return (has?av(a,size):`<span class="av" style="width:${size}px;height:${size}px;background:${safeColor(a.color)}"></span>`)+`<span class="ov${has?'':' on'}">${has?'Change':'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add photo'}</span><span class="cam">${CAM}</span>`}
 const saveT={};
 function saveField(id,k,v){clearTimeout(saveT[id+k]);saveT[id+k]=setTimeout(()=>{const a=S.alters.get(id);if(a&&a[k]!==v)put('alters',{...a,[k]:v})},500)}
-function profHead(){const a=S.alters.get(profileId);if(!a)return;const h=sheetEl&&sheetEl.querySelector('.phead');if(!h)return;h.style.setProperty('--c',safeColor(a.color));const s=h.querySelector('[data-av]');if(s)s.innerHTML=av(a,76)}
+function profHead(){const a=S.alters.get(profileId);if(!a)return;const h=sheetEl&&sheetEl.querySelector('.phead');if(!h)return;h.style.setProperty('--c',safeColor(a.color));const s=h.querySelector('[data-av]');if(s){s.innerHTML=avPick(a,76);s.setAttribute('aria-label',okImg(a.img)?'Change picture':'Add a picture')}}
 function profile(id){const a=S.alters.get(id);if(!a)return;
   const now=Date.now(),wk=[...S.sessions.values()].filter(s=>s.alterId===id&&s.state==='front'&&(s.end??now)>now-7*864e5).reduce((x,s)=>x+((s.end??now)-Math.max(s.start,now-7*864e5)),0);
   const last=[...S.sessions.values()].filter(s=>s.alterId===id).sort((x,y)=>y.start-x.start)[0];
-  const p=sheet(`<div class="phead" style="--c:${safeColor(a.color)}"><button type="button" data-av aria-label="Change picture">${av(a,76)}</button><input data-k="name" value="${esc(a.name)}" maxlength="60" aria-label="Name"><input type="file" accept="image/*" id="pImg" hidden></div>
+  const p=sheet(`<div class="phead" style="--c:${safeColor(a.color)}"><button type="button" class="avbtn" data-av aria-label="${okImg(a.img)?'Change picture':'Add a picture'}">${avPick(a,76)}</button><input data-k="name" value="${esc(a.name)}" maxlength="60" aria-label="Name"><input type="file" accept="image/*" id="pImg" hidden></div>
   <div class="pbody">
    <div class="stats">${last?(last.end==null?`Here now (${last.state==='front'?'fronting':'co-conscious'})`:'Last here '+esc(fmtD(last.end))+', '+fmtT(last.end)):'Not logged yet'} · fronted ${dur(wk)} this week</div>
    <label class="f">Colour</label><div class="colorrow sw">${SW.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-pressed="${c===a.color}"></button>`).join('')}<input type="color" id="pCol" value="${safeColor(a.color)}" aria-label="Custom colour"></div>
@@ -630,17 +644,17 @@ async function saveFile(filename,data){let dl=null;try{dl=window.claude?await wi
   const p=sheet(`<h2>Copy your file</h2><p class="mute">Downloads aren’t available here, so copy this text and save it as <b>${esc(filename)}</b>.</p><textarea readonly style="min-height:200px;font-size:13px">${esc(data)}</textarea><div class="row"><button class="btn" id="cp">Copy</button><button class="btn soft" data-close>Close</button></div>`);
   p.querySelector('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(data);toast('Copied')}catch(e){p.querySelector('textarea').select()}}}
 const stamp=()=>dtl(Date.now()).slice(0,10);
-function exportJson(){const o={app:'petalclock',version:1,exported:new Date().toISOString()};for(const k in S)o[k]=[...S[k].values()];saveFile(`petal-clock-backup-${stamp()}.json`,JSON.stringify(o,null,1))}
+function exportJson(){const o={app:'petalclock',version:1,exported:new Date().toISOString()};for(const k in S)o[k]=[...S[k].values()];saveFile(`prism-backup-${stamp()}.json`,JSON.stringify(o,null,1))}
 function exportCsv(){const q=v=>`"${String(v).replace(/"/g,'""')}"`,now=Date.now();
   const rows=[...S.sessions.values()].sort((a,b)=>a.start-b.start).map(s=>[s.state==='sleep'?'Sleep':nm(A(s.alterId)),s.state==='front'?'Fronting':s.state==='sleep'?'Sleep':'Co-conscious',new Date(s.start).toLocaleString(),s.end==null?'(still here)':new Date(s.end).toLocaleString(),Math.round(((s.end??now)-s.start)/6e4)].map(q).join(','));
-  saveFile(`petal-clock-front-history-${stamp()}.csv`,['Alter,State,Start,End,Minutes',...rows].join('\n'))}
+  saveFile(`prism-front-history-${stamp()}.csv`,['Alter,State,Start,End,Minutes',...rows].join('\n'))}
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 function clean(k,o){if(!o||typeof o!=='object'||typeof o.id!=='string'||!o.id||o.id.length>80||!/^[\w.~:@+-]+$/.test(o.id))return null;
   if(k==='alters'){const a={id:o.id,name:str(o.name,60)||'Unnamed',color:safeColor(o.color),order:+o.order||0,created:+o.created||Date.now(),pronouns:str(o.pronouns,40),age:str(o.age,30)};FIELDS.forEach(([f])=>a[f]=str(o[f],3000));if(okImg(o.img))a.img=o.img;return a}
   if(k==='sessions'){if(!['front','cocon','sleep'].includes(o.state)||(o.state==='sleep'&&o.end==null)||!isFinite(o.start))return null;return{id:o.id,alterId:str(o.alterId,80),state:o.state,start:+o.start,end:o.end==null?null:+o.end}}
   if(!['note','todo'].includes(o.kind))return null;return{id:o.id,kind:o.kind,text:str(o.text,3000),color:NOTE.includes(o.color)?o.color:NOTE[0],from:str(o.from,80),at:+o.at||Date.now(),due:o.due?+o.due:null,done:!!o.done,tags:Array.isArray(o.tags)?o.tags.filter(t=>typeof t==='string').slice(0,50):[],seen:Object.fromEntries(Object.entries(o.seen&&typeof o.seen==='object'?o.seen:{}).filter(([k2,v])=>typeof k2==='string'&&isFinite(v)).slice(0,50).map(([k2,v])=>[k2,+v]))}}
-async function importFile(file){let j;try{j=JSON.parse(await file.text())}catch(e){return toast('That file isn’t a Petal clock backup.')}
-  if(!j||j.app!=='petalclock')return toast('That file isn’t a Petal clock backup.');
+async function importFile(file){let j;try{j=JSON.parse(await file.text())}catch(e){return toast('That file isn’t a Prism :3 backup.')}
+  if(!j||j.app!=='petalclock')return toast('That file isn’t a Prism :3 backup.');
   const data={};let n=0;for(const k in S){data[k]=(Array.isArray(j[k])?j[k]:[]).map(o=>clean(k,o)).filter(Boolean);n+=data[k].length}
   const r=await ask(`This backup has ${data.alters.length} alters, ${data.sessions.length} clock entries and ${data.notes.length} notes. Merge adds them to what’s here; Replace clears everything here first.`,['Merge','Replace']);if(r<0)return;
   toast('Importing…');
@@ -708,7 +722,7 @@ function renderStats(){
   $('#tiles').innerHTML=[['Front changes',String(x.switches),''],['Average front',dur(x.avg[m]),m==='adj'?'raw '+dur(x.avg.raw):''],['Co-fronting',dur(x.co[m]),m==='adj'?'raw '+dur(x.co.raw):''],['Sleep marked',dur(x.sleep),'']].map(([l,v,sub])=>`<div class="tile"><small>${l}</small><b>${v}</b>${sub?`<span>${sub}</span>`:''}</div>`).join('')}
 function sq(hex){const [h,s,l]=toHsl(rgbOf(safeColor(hex)));if(s<.15)return l>.6?'⬜':'⬛';if(h<15||h>=335)return'🟥';if(h<45)return l<.45?'🟫':'🟧';if(h<70)return'🟨';if(h<170)return'🟩';if(h<255)return'🟦';return'🟪'}
 function statsText(ws,md){const x=weekStats(ws),rows=[...x.per.entries()].map(([id,o])=>({a:A(id),o})).filter(r=>r.o.raw>=6e4).sort((p,q)=>q.o.adj-p.o.adj),max=rows[0]?.o.adj||1,b=s=>md?`**${s}**`:s;
-  const lines=[b('Petal clock · week of '+weekLbl(ws)),'Fronting (sleep removed / raw):'];
+  const lines=[b('Prism :3 · week of '+weekLbl(ws)),'Fronting (sleep removed / raw):'];
   rows.slice(0,25).forEach(r=>{const n=Math.round(r.o.adj/max*10);lines.push(`${sq(r.a.color)} ${nm(r.a)}  ${'▰'.repeat(n)}${'▱'.repeat(10-n)}  ${dur(r.o.adj)} / ${dur(r.o.raw)}`)});
   if(rows.length>25)lines.push(`…and ${rows.length-25} more`);if(!rows.length)lines.push('No fronting logged.');
   lines.push(`Front changes: ${x.switches} · Average front: ${dur(x.avg.adj)} (raw ${dur(x.avg.raw)})`,`Co-fronting: ${dur(x.co.adj)} (raw ${dur(x.co.raw)}) · Sleep marked: ${dur(x.sleep)}`);
@@ -716,7 +730,7 @@ function statsText(ws,md){const x=weekStats(ws),rows=[...x.per.entries()].map(([
 async function sendStats(ws,manual){
   if(window.claude)return manual&&toast('Sending only works on the Neocities version.');
   const cfg=sendCfg(),jobs=[];
-  if(okHook(cfg.hook))jobs.push(fetch(cfg.hook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:statsText(ws,true),username:'Petal clock',allowed_mentions:{parse:[]}})}).then(r=>{if(!r.ok)throw 0}));
+  if(okHook(cfg.hook))jobs.push(fetch(cfg.hook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:statsText(ws,true),username:'Prism :3',allowed_mentions:{parse:[]}})}).then(r=>{if(!r.ok)throw 0}));
   if(okTopic(cfg.ntfy))jobs.push(fetch('https://ntfy.sh/'+cfg.ntfy,{method:'POST',body:statsText(ws,false),headers:{Title:'Weekly stats'}}).then(r=>{if(!r.ok)throw 0}));
   if(!jobs.length)return manual&&toast('Add a Discord webhook link in More first.');
   const bad=(await Promise.allSettled(jobs)).filter(r=>r.status==='rejected').length;
