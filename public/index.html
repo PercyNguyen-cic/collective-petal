@@ -204,7 +204,7 @@ h2.sec{font-size:22px;margin:26px 0 10px}
     <div class="clockBox"><svg id="clock" viewBox="-124 -124 248 248" role="img" aria-label="24-hour fronting clock"></svg></div>
     <p class="detail drop" style="--d:6" id="detail">Tap a slice to see who was there.</p>
     <div class="acts drop" style="--d:7"><button class="btn" id="whoBtn">Update front/<wbr>co&#8209;front</button><button class="btn soft" id="pastBtn">Add past entry</button></div>
-    <div class="legend drop" style="--d:8"><span><i class="lg"></i>Fronting</span><span><i class="lg co"></i>Co-fronting (bands)</span><span><i class="lg cc"></i>Co-conscious (outer ring)</span><span><i class="lg sl"></i>Sleep (stripes)</span></div>
+    <div class="legend drop" style="--d:8"><span><i class="lg"></i>Fronting</span><span><i class="lg co"></i>Co-fronting (bands)</span><span><i class="lg cc"></i>Co-conscious (outer ring)</span><span><i class="lg sl"></i>Sleep (stripes)</span><button type="button" class="chip" id="picTog" style="min-height:32px;border:0"></button></div>
     <h2 class="sec drop" style="--d:9">Timeline</h2>
     <ul class="tl" id="tl"></ul>
   </div>
@@ -840,7 +840,7 @@ function exportCsv(){const q=v=>`"${String(v).replace(/"/g,'""')}"`,now=Date.now
 const str=(v,n)=>typeof v==='string'?v.slice(0,n):'';
 function clean(k,o){if(!o||typeof o!=='object'||typeof o.id!=='string'||!o.id||o.id.length>80||!/^[\w.~:@+-]+$/.test(o.id))return null;
   if(k==='pins'){const ids=Array.isArray(o.ids)?o.ids.filter(t=>typeof t==='string').slice(0,4):[];return ids.length?{id:o.id,ids,order:+o.order||0}:null}
-  if(k==='alters'){const a={id:o.id,name:str(o.name,60)||'Unnamed',color:safeColor(o.color),order:+o.order||0,created:+o.created||Date.now(),pronouns:str(o.pronouns,40),age:str(o.age,30)};FIELDS.forEach(([f])=>a[f]=str(o[f],3000));if(okImg(o.img))a.img=o.img;const th=cleanTheme(o.theme);if(th)a.theme=th;if(o.banner&&o.banner.type==='img'&&okBig(o.banner.img))a.banner={type:'img',img:o.banner.img};else if(o.banner&&o.banner.type==='color')a.banner={type:'color',color:safeColor(o.banner.color)};if(okBig(o.clockImg))a.clockImg=o.clockImg;return a}
+  if(k==='alters'){const a={id:o.id,name:str(o.name,60)||'Unnamed',color:safeColor(o.color),order:+o.order||0,created:+o.created||Date.now(),pronouns:str(o.pronouns,40),age:str(o.age,30)};FIELDS.forEach(([f])=>a[f]=str(o[f],3000));if(okImg(o.img))a.img=o.img;const th=cleanTheme(o.theme);if(th)a.theme=th;if(o.banner&&o.banner.type==='img'&&okBig(o.banner.img))a.banner={type:'img',img:o.banner.img};else if(o.banner&&o.banner.type==='color')a.banner={type:'color',color:safeColor(o.banner.color)};if(okBig(o.clockImg))a.clockImg=o.clockImg;if(['banner','pic','color'].includes(o.clockMode))a.clockMode=o.clockMode;return a}
   if(k==='sessions'){if(!['front','cocon','sleep'].includes(o.state)||(o.state==='sleep'&&o.end==null)||!isFinite(o.start))return null;return{id:o.id,alterId:str(o.alterId,80),state:o.state,start:+o.start,end:o.end==null?null:+o.end}}
   if(!['note','todo'].includes(o.kind))return null;return{id:o.id,kind:o.kind,text:str(o.text,3000),color:NOTE.includes(o.color)?o.color:NOTE[0],from:str(o.from,80),at:+o.at||Date.now(),due:o.due?+o.due:null,done:!!o.done,tags:Array.isArray(o.tags)?o.tags.filter(t=>typeof t==='string').slice(0,50):[],seen:Object.fromEntries(Object.entries(o.seen&&typeof o.seen==='object'?o.seen:{}).filter(([k2,v])=>typeof k2==='string'&&isFinite(v)).slice(0,50).map(([k2,v])=>[k2,+v]))}}
 async function importFile(file){let j;try{j=JSON.parse(await file.text())}catch(e){return toast('That file isn’t a Prism :3 backup.')}
@@ -1130,7 +1130,10 @@ function profAnim(p,from){const kids=p.querySelectorAll('.pbody>*');kids.forEach
 const okBig=s=>typeof s==='string'&&s.length<300000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 function bannerStyle(a){const b=a.banner;return b&&b.type==='img'&&okBig(b.img)?`background:url('${b.img}') center/cover`:`background:${safeColor(b&&b.type==='color'?b.color:a.color)}`}
 function bannerVar(a){const b=a.banner;return b&&b.type==='img'&&okBig(b.img)?`url('${b.img}')`:safeColor(b&&b.type==='color'?b.color:a.color)}
-function clockSrc(a){if(okBig(a.clockImg))return{img:a.clockImg};const b=a.banner;if(b&&b.type==='img'&&okBig(b.img))return{img:b.img};return{color:safeColor(b&&b.type==='color'?b.color:a.color)}}
+const clockPics=()=>{try{return localStorage.getItem('prism.clockpics')!=='off'}catch(e){return true}};
+const ckMode=a=>['banner','pic','color'].includes(a.clockMode)?a.clockMode:(okBig(a.clockImg)?'pic':'banner');
+function clockSrc(a,ignoreToggle){const col={color:safeColor(a.color)},m=ckMode(a);if(!ignoreToggle&&!clockPics())return col;if(m==='color')return col;
+  if(m==='pic')return okBig(a.clockImg)?{img:a.clockImg}:col;const b=a.banner;return b&&b.type==='img'&&okBig(b.img)?{img:b.img}:col}
 let bgSig='',bgAnimDone=false,clkN=0;
 function clockBg(F){const fr=curFront().slice(0,4),sig=fr.map(a=>a.id+(clockSrc(a).img||'').length).join();
   if(!fr.length){bgSig=sig;return''}
@@ -1155,15 +1158,17 @@ function cropper(file,ratio,ow,oh,title,round){return new Promise(async res=>{co
 function bannerUI(box,id){const draw=()=>{const a=S.alters.get(id);if(!a)return;const b=a.banner,mode=b?b.type:'same';
     box.innerHTML=`<label class="f">Banner</label><div class="bprev" style="${bannerStyle(a)}"></div>
      <div class="row" style="margin-top:8px"><button type="button" class="btn soft" data-bn="same" ${mode==='same'?'aria-pressed="true"':''}>Same as colour</button><label class="btn soft" style="display:inline-flex;align-items:center;gap:8px">Other colour<input type="color" id="bnCol" value="${safeColor(b&&b.type==='color'?b.color:a.color)}" style="width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:50%"></label><label class="btn soft" style="display:inline-flex;align-items:center">${b&&b.type==='img'?'Change picture':'Picture'}<input type="file" id="bnImg" accept="image/*" hidden></label></div>
-     <label class="f">On the clock</label><div class="row" style="flex-wrap:nowrap"><span class="cprev" style="${(()=>{const s=clockSrc(a);return s.img?`background-image:url('${s.img}')`:`background:${s.color}`})()}"></span><div class="row" style="margin:0">${okBig(a.clockImg)?'<button type="button" class="btn soft" data-ck="rm">Use the banner</button>':''}<label class="btn soft" style="display:inline-flex;align-items:center">${okBig(a.clockImg)?'Change picture':'Use a different picture'}<input type="file" id="ckImg" accept="image/*" hidden></label></div></div>
-     <p class="mute" style="margin:6px 0 0;font-size:13.5px">Their slices on the clock show this picture instead of a plain colour.</p>`};
+     <label class="f">On the clock</label><div class="row" style="flex-wrap:nowrap;align-items:center"><span class="cprev" style="${(()=>{const c=clockSrc(a,true);return c.img?`background-image:url('${c.img}')`:`background:${c.color}`})()}"></span>
+       <div class="thtype" role="group" aria-label="What their clock slices show">${[['banner','Banner'],['pic','Own picture'],['color','Plain colour']].map(([v,l])=>`<button type="button" data-ckm="${v}" aria-pressed="${ckMode(a)===v}">${l}</button>`).join('')}</div></div>
+     ${ckMode(a)==='pic'?`<div class="row" style="margin-top:8px"><label class="btn soft" style="display:inline-flex;align-items:center">${okBig(a.clockImg)?'Change picture':'Choose picture'}<input type="file" id="ckImg" accept="image/*" hidden></label></div>`:'<input type="file" id="ckImg" accept="image/*" hidden>'}
+     <p class="mute" style="margin:6px 0 0;font-size:13.5px">${ckMode(a)==='banner'?'Their slices on the clock show their banner.':ckMode(a)==='pic'?'Their slices on the clock show their own picture, separate from the banner.':'Their slices on the clock stay a plain colour.'}</p>`};
   const upd=ch=>{const a=S.alters.get(id);if(!a)return;const o={...a,...ch};for(const k in ch)if(ch[k]==null)delete o[k];put('alters',o);setTimeout(draw,0)};
   draw();
-  box.addEventListener('click',e=>{if(e.target.closest('[data-bn="same"]'))upd({banner:null});if(e.target.closest('[data-ck="rm"]'))upd({clockImg:null})});
+  box.addEventListener('click',e=>{if(e.target.closest('[data-bn="same"]'))upd({banner:null});const m=e.target.closest('[data-ckm]');if(m){const a=S.alters.get(id);if(m.dataset.ckm==='pic'&&a&&!okBig(a.clockImg)){box.querySelector('#ckImg').click();return}upd({clockMode:m.dataset.ckm})}});
   box.addEventListener('change',async e=>{
     if(e.target.id==='bnCol')upd({banner:{type:'color',color:e.target.value}});
     if(e.target.id==='bnImg'&&e.target.files[0]){const f=e.target.files[0];e.target.value='';const d=await cropper(f,'3 / 1',900,300,'Crop the banner');if(d)upd({banner:{type:'img',img:d}})}
-    if(e.target.id==='ckImg'&&e.target.files[0]){const f=e.target.files[0];e.target.value='';const d=await cropper(f,'1 / 1',480,480,'Crop the clock picture',true);if(d)upd({clockImg:d})}})}
+    if(e.target.id==='ckImg'&&e.target.files[0]){const f=e.target.files[0];e.target.value='';const d=await cropper(f,'1 / 1',480,480,'Crop the clock picture',true);if(d)upd({clockImg:d,clockMode:'pic'})}})}
 
 /* look: font + size */
 const FONTS=[['Nunito','Default (Nunito)','',''],['Atkinson Hyperlegible','Atkinson Hyperlegible','Easy to read','Atkinson+Hyperlegible:wght@400;700'],['Lexend','Lexend','Easy to read','Lexend:wght@400;600;700;800'],['OpenDyslexic','OpenDyslexic','Easy to read','@dys'],
@@ -1216,6 +1221,8 @@ function bind(){
   $('#weekCard').onclick=e=>{const b=e.target.closest('[data-wa]');if(!b)return;if(b.dataset.wa==='bk'){exportJson();return}const w=statsBanner;statsBanner=null;if(b.dataset.wa==='view'){st.sw=w;go('stats')}else render()};
   $('#qs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pin)swapTo(S.pins.get(b.dataset.pin)?.ids||[]);else pinSheet()};
   $('#undoBtn').onclick=undoSwap;
+  const picLbl=()=>{$('#picTog').textContent=clockPics()?'Pictures on clock: on':'Pictures on clock: off';$('#picTog').setAttribute('aria-pressed',clockPics())};picLbl();
+  $('#picTog').onclick=()=>{try{localStorage.setItem('prism.clockpics',clockPics()?'off':'on')}catch(e){}picLbl();render()};
   lookUI();
   $('#aq').addEventListener('input',()=>renderAlters());$('#asort').onchange=()=>{try{localStorage.setItem('prism.altsort',$('#asort').value)}catch(e){}renderAlters()};
   try{const so=localStorage.getItem('prism.altsort');if(so)$('#asort').value=so}catch(e){}
