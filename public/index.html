@@ -383,6 +383,7 @@ h2.sec{font-size:22px;margin:26px 0 10px}
 .prof{padding:0;overflow:auto}
 .phead{position:relative;isolation:isolate;background:var(--bg);padding:22px 18px 18px;display:flex;gap:14px;align-items:center;border-radius:28px 28px 0 0;color:#3b2e3a}
 .phead .av{cursor:pointer}
+.av.unk{background:repeating-linear-gradient(45deg,#d6cdd3 0 6px,#e4dce1 6px 12px)!important;color:#7d717a}
 .avbtn{position:relative;border-radius:50%;flex:none;display:block}
 .avbtn .ov{position:absolute;inset:3px;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:1px;background:#3b2e3a99;color:#fff;font-size:11.5px;font-weight:800;line-height:1.1;opacity:0;transition:opacity .2s}
 .avbtn .ov.on{opacity:1;background:#ffffff6b;color:#3b2e3a;padding-bottom:9px}
@@ -470,13 +471,15 @@ const dtl=t=>{const d=new Date(t);return new Date(t-d.getTimezoneOffset()*6e4).t
 const parseDtl=v=>{if(!v)return null;const t=new Date(v).getTime();return isNaN(t)?null:t};
 
 const alters=()=>[...S.alters.values()].sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(String(b.name)));
-const A=id=>S.alters.get(id)||{id,name:'Removed alter',color:'#d9cfd6'};
+const UNK='unknown',UNKA={id:UNK,name:'Unknown',color:'#c9c0c6',unknown:true};
+const A=id=>id===UNK?UNKA:S.alters.get(id)||{id,name:'Removed alter',color:'#d9cfd6'};
+const isA=id=>id===UNK||S.alters.has(id);
 const nm=a=>(a.name||'').trim()||'Unnamed';
 const open=()=>[...S.sessions.values()].filter(s=>s.end==null&&s.start<=Date.now());
 const byOrder=(x,y)=>(A(x).order??1e9)-(A(y).order??1e9);
 const curFront=()=>[...new Set(open().filter(s=>s.state==='front').map(s=>s.alterId))].sort(byOrder).map(A);
 const curCocon=()=>[...new Set(open().filter(s=>s.state==='cocon').map(s=>s.alterId))].sort(byOrder).map(A);
-function av(a,size=40){const s=`width:${size}px;height:${size}px;background:${safeColor(a.color)};font-size:${Math.round(size*.42)}px`;return okImg(a.img)?`<span class="av" style="${s}"><img src="${a.img}" alt=""></span>`:`<span class="av" style="${s}">${esc(nm(a).charAt(0).toUpperCase())}</span>`}
+function av(a,size=40){const s=`width:${size}px;height:${size}px;background:${safeColor(a.color)};font-size:${Math.round(size*.42)}px`;if(a.unknown)return `<span class="av unk" style="${s}">?</span>`;return okImg(a.img)?`<span class="av" style="${s}"><img src="${a.img}" alt=""></span>`:`<span class="av" style="${s}">${esc(nm(a).charAt(0).toUpperCase())}</span>`}
 
 /* ---------- storage ---------- */
 const LK='petalclock.v1';
@@ -578,7 +581,8 @@ function clockSVG(start,v,mini){
   for(let i=0;i<12;i++)if(v!=='day'||i%3===0)h+=`<path d="M${P(R0,i/12*TAU)}L${P(R1,i/12*TAU)}" stroke="var(--line)" stroke-width=".8"/>`;
   h+=`<circle r="${(R0+R1)/2}" fill="none" stroke="var(--line)" stroke-width=".6" stroke-dasharray="1.5 3"/><path d="${sector(C0,C1,0,TAU)}" fill="var(--track)"/></g>`;
   let n=0,pdefs='';const pid=++clkN,pat=new Map();
-  const fillFor=id=>{const a=S.alters.get(id);if(!a)return safeColor(A(id).color);const src=clockSrc(a);if(!src.img)return safeColor(a.color);
+  const fillFor=id=>{if(id===UNK){if(!pat.has(UNK)){const k='ck'+pid+'_u';pat.set(UNK,k);pdefs+=`<defs><pattern id="${k}" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#d6cdd3"/><circle cx="3.5" cy="3.5" r="1.3" fill="#9d929a"/></pattern></defs>`}return `url(#${pat.get(UNK)})`}
+    const a=S.alters.get(id);if(!a)return safeColor(A(id).color);const src=clockSrc(a);if(!src.img)return safeColor(a.color);
     if(!pat.has(id)){const k='ck'+pid+'_'+pat.size;pat.set(id,k);pdefs+=`<defs><pattern id="${k}" patternUnits="userSpaceOnUse" x="${-R1}" y="${-R1}" width="${2*R1}" height="${2*R1}"><rect width="${2*R1}" height="${2*R1}" fill="${safeColor(a.color)}"/><image href="${src.img}" width="${2*R1}" height="${2*R1}" preserveAspectRatio="xMidYMid slice"/></pattern></defs>`}
     return `url(#${pat.get(id)})`};
   f.forEach((s,i)=>{const k2=s.ids.length,bw=(R1-R0)/k2;s.ids.forEach((id,k)=>{h+=`<path class="sl" style="--i:${Math.min(n++,16)}" d="${sector(R0+k*bw,R0+(k+1)*bw,ang(s.a),ang(s.z))}" fill="${fillFor(id)}" stroke="var(--face)" stroke-width="1" data-k="f${i}"/>`})});
@@ -652,12 +656,11 @@ async function sendUpdate(test){
 
 /* who's here */
 function whoSheet(){
-  if(!S.alters.size){toast('Add an alter first, in the Alters tab.');return}
   const cur=new Map(open().map(s=>[s.alterId,s.state])),pick=new Map(cur);
   setTimeout(()=>{const q=sheetEl&&sheetEl.querySelector('#whoQ');if(q)q.oninput=()=>{const v=q.value.trim().toLowerCase();sheetEl.querySelectorAll('.wrow').forEach(r=>r.hidden=!!v&&!r.dataset.n.includes(v))}},0);
   const p=sheet(`<h2>Update front/co-front</h2><p class="mute">Set each alter, then save. Pick “Front” for more than one alter to co-front. “Co-con” means aware but not in control.</p>
   ${S.alters.size>10?'<input id="whoQ" type="search" placeholder="Find an alter" aria-label="Find an alter" style="margin-top:10px" autocomplete="off">':''}
-  <div class="who">${alters().map(a=>`<div class="wrow" data-id="${esc(a.id)}" data-n="${esc(nm(a).toLowerCase())}">${av(a,36)}<b>${esc(nm(a))}</b><div class="seg">${[['','—'],['front','Front'],['cocon','Co-con']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${(cur.get(a.id)||'')===v}">${l}</button>`).join('')}</div></div>`).join('')}</div>
+  <div class="who">${[UNKA,...alters()].map(a=>`<div class="wrow" data-id="${esc(a.id)}" data-n="${esc(nm(a).toLowerCase())}">${av(a,36)}<b>${esc(nm(a))}</b><div class="seg">${[['','—'],['front','Front'],['cocon','Co-con']].map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${(cur.get(a.id)||'')===v}">${l}</button>`).join('')}</div></div>`).join('')}</div>
   <label class="f" for="whoAt">When did this change?</label><input type="datetime-local" id="whoAt" value="${dtl(Date.now())}">
   <div class="row"><button class="btn" id="whoSave">Save</button><button class="btn soft" data-close>Cancel</button></div>`);
   p.addEventListener('click',async e=>{
@@ -666,9 +669,9 @@ function whoSheet(){
     if(e.target.closest('#whoSave')){
       const t=Math.min(parseDtl($('#whoAt').value)??Date.now(),Date.now()),was=curSig();closeSheet();
       if(t>Date.now()-5*6e4){const nf=[...pick].filter(([,v])=>v==='front').length,ch=[];
-        for(const a of alters()){const c=cur.get(a.id)||'',n=pick.get(a.id)||'';if(n==='front'&&c!=='front')ch.push({id:a.id,k:nf>1?'cofront':'front'});else if(n==='cocon'&&c!=='cocon')ch.push({id:a.id,k:'cocon'})}
+        for(const a of [UNKA,...alters()]){const c=cur.get(a.id)||'',n=pick.get(a.id)||'';if(n==='front'&&c!=='front')ch.push({id:a.id,k:nf>1?'cofront':'front'});else if(n==='cocon'&&c!=='cocon')ch.push({id:a.id,k:'cocon'})}
         playThemes(ch,true)}
-      for(const a of alters()){const c=cur.get(a.id)||'',n=pick.get(a.id)||'';if(c===n)continue;
+      for(const a of [UNKA,...alters()]){const c=cur.get(a.id)||'',n=pick.get(a.id)||'';if(c===n)continue;
         for(const s of open().filter(s=>s.alterId===a.id))await put('sessions',{...s,end:Math.max(t,s.start)});
         if(n)await put('sessions',{id:uid(),alterId:a.id,state:n,start:t,end:null})}
       toast('Saved');if(curSig()!==was){sendUpdate();checkMail()}}
@@ -679,25 +682,27 @@ function editSession(id){
   if(!S.alters.size){toast('Add an alter first, in the Alters tab.');return}
   const ex=id&&S.sessions.get(id),now=Date.now();
   const s=ex||{id:uid(),alterId:alters()[0].id,state:'front',start:now-36e5,end:now};
-  const opts=alters().map(a=>`<option value="${esc(a.id)}">${esc(nm(a))}</option>`).join('')+(S.alters.has(s.alterId)||s.state==='sleep'?'':`<option value="${esc(s.alterId)}">Removed alter</option>`);
+  const opts=`<option value="${UNK}">Unknown / blurry</option>`+alters().map(a=>`<option value="${esc(a.id)}">${esc(nm(a))}</option>`).join('')+(S.alters.size<MAX?'<option value="__new">+ A new alter…</option>':'')+(isA(s.alterId)||s.state==='sleep'?'':`<option value="${esc(s.alterId)}">Removed alter</option>`);
   const p=sheet(`<h2>${ex?'Edit entry':'Add past entry'}</h2>
   <label class="f" for="esS">What</label><select id="esS"><option value="front">Fronting</option><option value="cocon">Co-conscious</option><option value="sleep">Sleep</option></select>
-  <div id="esWho"><label class="f" for="esA">Who</label><select id="esA">${opts}</select></div>
+  <div id="esWho"><label class="f" for="esA">Who</label><select id="esA">${opts}</select><div id="esNewBox" hidden><label class="f" for="esNew">New alter’s name</label><input id="esNew" maxlength="60" autocomplete="off"></div>${s.alterId===UNK?'<p class="mute" style="margin:6px 0 0;font-size:14px">Know who this was now? Pick them here, or make a new alter.</p>':''}</div>
   <div class="two"><div><label class="f" for="esFrom">From</label><input type="datetime-local" id="esFrom" value="${dtl(s.start)}"></div>
   <div><label class="f" for="esTo">Until</label><input type="datetime-local" id="esTo" value="${s.end!=null?dtl(s.end):''}"></div></div>
   <p class="mute" style="font-size:14px;margin:6px 0 0">Leave “Until” empty if they're still here.</p><p class="err" id="esErr"></p>
   <div class="row"><button class="btn" id="esSave">Save</button>${ex?'<button class="btn soft" id="esDel">Delete</button>':''}<button class="btn soft" data-close>Cancel</button></div>`);
   if(s.alterId)p.querySelector('#esA').value=s.alterId;p.querySelector('#esS').value=s.state;
   const who=()=>p.querySelector('#esWho').hidden=p.querySelector('#esS').value==='sleep';who();p.querySelector('#esS').onchange=who;
+  p.querySelector('#esA').addEventListener('change',()=>{p.querySelector('#esNewBox').hidden=p.querySelector('#esA').value!=='__new'});
   p.addEventListener('click',e=>{
     if(e.target.closest('#esDel')){const b=e.target.closest('#esDel');if(b.dataset.sure){const was=curSig();closeSheet();del('sessions',s.id).then(()=>{if(curSig()!==was)sendUpdate()})}else{b.dataset.sure=1;b.textContent='Tap again to delete'}return}
     if(!e.target.closest('#esSave'))return;
-    const stt=$('#esS').value,a=stt==='sleep'?'':$('#esA').value,f=parseDtl($('#esFrom').value),t=parseDtl($('#esTo').value),err=$('#esErr');
+    const stt=$('#esS').value;let a=stt==='sleep'?'':$('#esA').value;const f=parseDtl($('#esFrom').value),t=parseDtl($('#esTo').value),err=$('#esErr');
     if(f==null)return err.textContent='Pick a start time.';
     if(f>Date.now())return err.textContent='The start can’t be in the future.';
     if(t!=null&&t<=f)return err.textContent='“Until” needs to be after “From”.';
     if(stt==='sleep'&&t==null)return err.textContent='Sleep needs an end time.';
     if(t==null&&open().some(o=>o.alterId===a&&o.id!==s.id))return err.textContent=`${nm(A(a))} is already marked as here. End that entry first.`;
+    if(a==='__new'){const n=$('#esNew').value.trim();if(!n)return err.textContent='Give the new alter a name.';const used=new Set(alters().map(x=>x.color));a=uid();put('alters',{id:a,name:n,color:SW.find(c=>!used.has(c))||SW[S.alters.size%SW.length],order:Math.max(0,...alters().map(x=>x.order??0))+1,created:Date.now()});toast(`Added ${n} to Alters`)}
     const was=curSig();closeSheet();put('sessions',{id:s.id,alterId:a,state:stt,start:f,end:t==null?null:Math.min(t,Date.now())}).then(()=>{if(curSig()!==was){sendUpdate();checkMail()}})})}
 
 /* alters */
@@ -773,7 +778,7 @@ function profile(id,from){const a0=S.alters.get(id);if(!a0)return;let editing=fa
    <div id="thBox"></div>
    ${FIELDS.map(([k,l])=>`<label class="f" for="p_${k}">${esc(l)}</label><textarea id="p_${k}" data-k="${k}" maxlength="3000">${esc(a[k]||'')}</textarea>`).join('')}
    <p class="mute" style="font-size:14px">Changes save as you type.</p>
-   <div class="row"><button class="btn" id="pDone">Done editing</button>${okImg(a.img)?'<button class="btn soft" id="pNoImg">Remove picture</button>':''}<button class="btn soft" id="pDel">Delete alter</button></div>`;
+   <div class="row"><button class="btn" id="pDone">Done editing</button>${okImg(a.img)?'<button class="btn soft" id="pNoImg">Remove picture</button>':''}<button class="btn soft" id="pSplit">Split alter</button><button class="btn soft" id="pMerge">Merge with others</button><button class="btn soft" id="pDel">Delete alter</button></div>`;
     themeUI(p.querySelector('#thBox'),id);bannerUI(p.querySelector('#bnBox'),id);stagger()};
   const stagger=()=>p.querySelectorAll('.pbody>*').forEach((k,i)=>k.style.setProperty('--k',Math.min(i,14)));
   const mode=e=>{editing=e;flushFields(id);head();(e?edit:view)();p.scrollTop=0};
@@ -784,6 +789,8 @@ function profile(id,from){const a0=S.alters.get(id);if(!a0)return;let editing=fa
     if(e.target.id==='pImg'&&e.target.files[0]){try{const img=await thumb(e.target.files[0]);const a=S.alters.get(id);a&&put('alters',{...a,img})}catch(x){toast('That picture couldn’t be read. Try a JPEG or PNG.')}}});
   p.addEventListener('click',async e=>{
     if(e.target.closest('#pEdit'))return mode(true);
+    if(e.target.closest('#pSplit')){flushFields(id);return splitSheet(id)}
+    if(e.target.closest('#pMerge')){flushFields(id);return mergeSheet(id)}
     if(e.target.closest('#pDone'))return mode(false);
     if(e.target.closest('#pvPlay')){const a=S.alters.get(id),t=a&&a.theme,u=audioURL.get(id);if(!t||!u)return toast('The song file isn’t on this phone.');if(!AU.paused){AU.pause();return}
       AU.src=u;AU.muted=true;segEnd=0;const st=t.start,en=t.start+t.len;AU.addEventListener('loadedmetadata',()=>{try{AU.currentTime=st}catch(x){}AU.muted=false},{once:true});
@@ -958,12 +965,12 @@ function nextMail(){mailI++;if(mailI<mailQ.length)showMail(true);else{$('#mail')
 
 /* quick swap */
 function renderQS(cur){const el=$('#qs');if(!S.alters.size||!cur){el.innerHTML='';return}
-  const pins=[...S.pins.values()].filter(p=>p.ids.some(i=>S.alters.has(i))).sort((a,b)=>(a.order||0)-(b.order||0)),now=new Set(curFront().map(a=>a.id));
-  el.innerHTML=pins.map(p=>{const as=p.ids.filter(i=>S.alters.has(i)).map(A),on=as.length===now.size&&as.every(a=>now.has(a.id));
+  const pins=[...S.pins.values()].filter(p=>p.ids.some(isA)).sort((a,b)=>(a.order||0)-(b.order||0)),now=new Set(curFront().map(a=>a.id));
+  el.innerHTML=pins.map(p=>{const as=p.ids.filter(isA).map(A),on=as.length===now.size&&as.every(a=>now.has(a.id));
     return `<button data-pin="${esc(p.id)}" class="${on?'on':''}" aria-pressed="${on}" aria-label="Swap to ${esc(as.map(nm).join(' and '))}"><span class="avs">${as.map(a=>av(a,34)).join('')}</span>${esc(as.map(nm).join(' & '))}</button>`}).join('')
    +`<button class="add" type="button">${pins.length?'Edit pins':'+ Pin quick swaps'}</button>`}
 let undoRec=null,undoT;
-async function swapTo(ids){ids=ids.filter(i=>S.alters.has(i));if(!ids.length)return;
+async function swapTo(ids){ids=ids.filter(isA);if(!ids.length)return;
   const now=Date.now(),was=curSig(),want=new Set(ids),rec={made:[],ended:[]};
   if(curFront().length===want.size&&curFront().every(a=>want.has(a.id)))return toast('They’re already fronting');
   {const fr=new Set(curFront().map(a=>a.id));playThemes(ids.filter(i=>!fr.has(i)).map(i=>({id:i,k:ids.length>1?'cofront':'front'})),true)}
@@ -978,9 +985,9 @@ function pinSheet(){
   const pins=()=>[...S.pins.values()].sort((a,b)=>(a.order||0)-(b.order||0));let pick=new Set();
   const p=sheet(`<h2>Quick swaps</h2><p class="mute">Pin up to 5 alters or co-fronting groups. Tapping a pin on the Clock makes exactly them the front, with an Undo just in case.</p><div id="pinList"></div>
    <h3 style="font-size:18px;margin-top:18px">New pin</h3><p class="mute" style="margin:2px 0 0;font-size:14px">Pick 1 alter, or up to 4 for a co-fronting group.</p>
-   <div class="pick" id="pinPick">${alters().map(a=>`<button type="button" data-p="${esc(a.id)}" aria-pressed="false">${av(a,32)}${esc(nm(a))}</button>`).join('')}</div>
+   <div class="pick" id="pinPick">${[UNKA,...alters()].map(a=>`<button type="button" data-p="${esc(a.id)}" aria-pressed="false">${av(a,32)}${esc(nm(a))}</button>`).join('')}</div>
    <p class="err" id="pinErr"></p><div class="row"><button class="btn" id="pinAdd">Add pin</button><button class="btn soft" data-close>Done</button></div>`);
-  const list=()=>{const ps=pins();p.querySelector('#pinList').innerHTML=ps.length?ps.map(x=>`<div class="pinrow"><span class="avs">${x.ids.filter(i=>S.alters.has(i)).map(i=>av(A(i),30)).join('')}</span><b>${esc(x.ids.filter(i=>S.alters.has(i)).map(i=>nm(A(i))).join(' & ')||'Removed alters')}</b><button class="x" data-rm="${esc(x.id)}" aria-label="Remove pin">×</button></div>`).join(''):'<p class="mute" style="margin:10px 0 0">No pins yet.</p>';
+  const list=()=>{const ps=pins();p.querySelector('#pinList').innerHTML=ps.length?ps.map(x=>`<div class="pinrow"><span class="avs">${x.ids.filter(isA).map(i=>av(A(i),30)).join('')}</span><b>${esc(x.ids.filter(isA).map(i=>nm(A(i))).join(' & ')||'Removed alters')}</b><button class="x" data-rm="${esc(x.id)}" aria-label="Remove pin">×</button></div>`).join(''):'<p class="mute" style="margin:10px 0 0">No pins yet.</p>';
     p.querySelector('#pinAdd').disabled=ps.length>=5};
   list();
   p.addEventListener('click',async e=>{
@@ -988,7 +995,7 @@ function pinSheet(){
       p.querySelector('#pinErr').textContent='';p.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed',pick.has(x.dataset.p)));return}
     const rm=e.target.closest('[data-rm]');if(rm){await del('pins',rm.dataset.rm);list();return}
     if(e.target.closest('#pinAdd')){if(!pick.size)return p.querySelector('#pinErr').textContent='Pick at least one alter.';
-      const ids=alters().map(a=>a.id).filter(i=>pick.has(i)),key=ids.join();if(pins().some(x=>x.ids.join()===key))return p.querySelector('#pinErr').textContent='That pin already exists.';
+      const ids=[UNK,...alters().map(a=>a.id)].filter(i=>pick.has(i)),key=ids.join();if(pins().some(x=>x.ids.join()===key))return p.querySelector('#pinErr').textContent='That pin already exists.';
       await put('pins',{id:uid(),ids,order:Math.max(0,...pins().map(x=>x.order||0))+1});pick=new Set();p.querySelectorAll('[data-p]').forEach(x=>x.setAttribute('aria-pressed','false'));list()}})}
 
 /* backup file to Discord */
@@ -1186,6 +1193,74 @@ function lookUI(){const c=lookCfg(),sel=$('#fontSel');let g='',h='';
   sel.innerHTML=h;sel.value=c.font||'Nunito';$('#fontSize').value=c.size||100;$('#fsz').textContent=(c.size||100)+'%';
   const save=ch=>{const n={...lookCfg(),...ch};try{localStorage.setItem('prism.look',JSON.stringify(n))}catch(e){}applyLook();render()};
   sel.onchange=()=>save({font:sel.value});$('#fontSize').oninput=e=>{$('#fsz').textContent=e.target.value+'%'};$('#fontSize').onchange=e=>save({size:+e.target.value})}
+
+
+/* split & merge */
+const today=()=>new Date().toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
+const nextColor=(skip=[])=>{const used=new Set([...alters().map(a=>a.color),...skip]);return SW.find(c=>!used.has(c))||SW[(S.alters.size+skip.length)%SW.length]};
+const addNote=(a,line)=>({...a,notes:((a.notes||'').trim()?(a.notes.trim()+'\n\n'):'')+line});
+function splitSheet(id){const o=S.alters.get(id);if(!o)return;let rows=[{name:'',color:nextColor()}];
+  const p=sheet(`<h2>Split ${esc(nm(o))}</h2><p class="mute">${esc(nm(o))} stays as they are, with their history. The new alters below are added and start fresh.</p><div id="spRows"></div>
+    <button type="button" class="btn soft" id="spAdd" style="margin-top:10px">+ Another new alter</button>
+    <label class="sw2" style="margin-top:10px"><input type="checkbox" id="spCopy"> Start each with a copy of ${esc(nm(o))}’s profile</label>
+    <p class="err" id="spErr"></p><div class="row"><button class="btn" id="spGo">Split</button><button class="btn soft" data-close>Cancel</button></div>`);
+  const draw=()=>{p.querySelector('#spRows').innerHTML=rows.map((r,i)=>`<div class="pinrow" style="gap:8px"><input type="color" data-sc="${i}" value="${r.color}" aria-label="Colour" style="width:40px;height:40px;min-height:0;padding:2px;border-radius:50%;flex:none"><input data-sn="${i}" value="${esc(r.name)}" placeholder="New alter ${i+1}’s name" maxlength="60" autocomplete="off">${rows.length>1?`<button class="x" data-sx="${i}" aria-label="Remove">×</button>`:''}</div>`).join('');
+    p.querySelector('#spAdd').hidden=rows.length>=5||S.alters.size+rows.length>=MAX};
+  draw();
+  p.addEventListener('input',e=>{const i=e.target.dataset.sn??e.target.dataset.sc;if(i==null)return;if(e.target.dataset.sn!=null)rows[i].name=e.target.value;else rows[i].color=e.target.value});
+  p.addEventListener('click',async e=>{
+    if(e.target.closest('#spAdd')){rows.push({name:'',color:nextColor(rows.map(r=>r.color))});draw();return}
+    const x=e.target.closest('[data-sx]');if(x){rows.splice(+x.dataset.sx,1);draw();return}
+    if(!e.target.closest('#spGo'))return;const err=p.querySelector('#spErr'),rs=rows.map(r=>({...r,name:r.name.trim()}));
+    if(rs.some(r=>!r.name))return err.textContent='Give each new alter a name.';if(S.alters.size+rs.length>MAX)return err.textContent=`That would go over ${MAX} alters.`;
+    const copy=p.querySelector('#spCopy').checked,base=S.alters.get(id);if(!base)return;closeSheet();
+    let order=Math.max(0,...alters().map(a=>a.order??0));const made=[];
+    for(const r of rs){let n={id:uid(),name:r.name,color:safeColor(r.color),order:++order,created:Date.now(),splitFrom:id};
+      if(copy){for(const [k] of FIELDS)if(base[k])n[k]=base[k];if(base.pronouns)n.pronouns=base.pronouns;if(base.age)n.age=base.age}
+      n=addNote(n,`Split from ${nm(base)} on ${today()}.`);made.push(n);await put('alters',n)}
+    await put('alters',addNote(S.alters.get(id),`Split into ${made.map(nm).join(', ')} on ${today()}.`));
+    toast(`Added ${made.map(nm).join(' & ')}`);profile(id)})}
+function mergeSheet(id){const o=S.alters.get(id);if(!o)return;const pick=new Set([id]);let into=id;
+  const p=sheet(`<h2>Merge alters</h2><p class="mute">Pick who is merging with ${esc(nm(o))}. All of their clock history, tagged notes and pins move to the alter they become.</p>
+    <div class="pick" id="mgPick">${alters().map(a=>`<button type="button" data-m="${esc(a.id)}" aria-pressed="${a.id===id}" ${a.id===id?'disabled':''}>${av(a,32)}${esc(nm(a))}</button>`).join('')}</div>
+    <label class="f">They become</label><div id="mgInto"></div>
+    <div id="mgNew" hidden><div class="pinrow" style="gap:8px"><input type="color" id="mgCol" value="${nextColor()}" aria-label="Colour" style="width:40px;height:40px;min-height:0;padding:2px;border-radius:50%;flex:none"><input id="mgName" placeholder="New alter’s name" maxlength="60" autocomplete="off"></div></div>
+    <label class="sw2" style="margin-top:10px"><input type="checkbox" id="mgCombine" checked> Combine everyone’s profile text (likes, notes and so on)</label>
+    <p class="err" id="mgErr"></p><div class="row"><button class="btn" id="mgGo">Merge</button><button class="btn soft" data-close>Cancel</button></div>`);
+  const drawInto=()=>{const ids=alters().map(a=>a.id).filter(i=>pick.has(i));if(into!=='__new'&&!pick.has(into))into=id;
+    p.querySelector('#mgInto').innerHTML=`<div class="pick">${ids.map(i=>`<button type="button" data-into="${esc(i)}" aria-pressed="${into===i}">${av(A(i),32)}${esc(nm(A(i)))}</button>`).join('')}<button type="button" data-into="__new" aria-pressed="${into==='__new'}"><span class="av" style="width:32px;height:32px;background:var(--track);font-size:18px">+</span>A brand-new alter</button></div>`;
+    p.querySelector('#mgNew').hidden=into!=='__new'};
+  drawInto();
+  p.addEventListener('click',async e=>{
+    const m=e.target.closest('[data-m]');if(m&&!m.disabled){const i=m.dataset.m;pick.has(i)?pick.delete(i):pick.add(i);m.setAttribute('aria-pressed',pick.has(i));drawInto();return}
+    const t=e.target.closest('[data-into]');if(t){into=t.dataset.into;drawInto();return}
+    if(!e.target.closest('#mgGo'))return;const err=p.querySelector('#mgErr');
+    if(pick.size<2)return err.textContent='Pick at least one alter to merge with.';
+    const nn=p.querySelector('#mgName').value.trim();if(into==='__new'&&!nn)return err.textContent='Give the new alter a name.';
+    const ids=alters().map(a=>a.id).filter(i=>pick.has(i)),combine=p.querySelector('#mgCombine').checked,col=p.querySelector('#mgCol').value;
+    const names=ids.map(i=>nm(A(i))),r=await ask(`Merge ${names.join(', ')} into ${into==='__new'?nn:nm(A(into))}? This can’t be undone, so export a backup first if you’re unsure.`,['Merge']);
+    if(r!==0)return;await doMerge(ids,into,{name:nn,color:col,combine})})}
+async function doMerge(ids,into,opt){toast('Merging…');const src=ids.map(i=>S.alters.get(i)).filter(Boolean);let target;
+  if(into==='__new')target={id:uid(),name:opt.name,color:safeColor(opt.color),order:Math.min(...src.map(a=>a.order??0)),created:Date.now()};
+  else target={...S.alters.get(into)};
+  const others=src.filter(a=>a.id!==target.id);
+  if(opt.combine){for(const [k] of FIELDS){const parts=[];if((target[k]||'').trim())parts.push(target[k].trim());for(const a of others)if((a[k]||'').trim())parts.push(`(from ${nm(a)}) ${a[k].trim()}`);if(parts.length)target[k]=parts.join('\n\n').slice(0,3000)}
+    if(!target.pronouns)target.pronouns=[...new Set(src.map(a=>a.pronouns).filter(Boolean))].join(', ').slice(0,40)}
+  target=addNote(target,`Merged from ${src.map(nm).join(', ')} on ${today()}.`);target.notes=target.notes.slice(0,3000);
+  await put('alters',target);const gone=new Set(src.map(a=>a.id).filter(i=>i!==target.id)),T=target.id,was=curSig();
+  for(const s of [...S.sessions.values()])if(gone.has(s.alterId))await put('sessions',{...s,alterId:T});
+  for(const st of['front','cocon']){const l=[...S.sessions.values()].filter(s=>s.alterId===T&&s.state===st).sort((a,b)=>a.start-b.start);let cur=null;
+    for(const s of l){if(cur&&s.start<=(cur.end??Infinity)){const end=cur.end==null||s.end==null?null:Math.max(cur.end,s.end);if(end!==cur.end){cur={...cur,end};await put('sessions',cur)}await del('sessions',s.id)}else cur=s}}
+  for(const n of [...S.notes.values()]){let ch=false,o={...n};
+    if(gone.has(o.from)){o.from=T;ch=true}
+    if(Array.isArray(o.tags)&&o.tags.some(t=>gone.has(t))){o.tags=[...new Set(o.tags.map(t=>gone.has(t)?T:t))];ch=true}
+    if(o.seen&&Object.keys(o.seen).some(t=>gone.has(t))){const sn={};for(const [k,v] of Object.entries(o.seen))sn[gone.has(k)?T:k]=v;o.seen=sn;ch=true}
+    if(ch)await put('notes',o)}
+  const keys=new Set();for(const pn of [...S.pins.values()].sort((a,b)=>(a.order||0)-(b.order||0))){const nids=[...new Set(pn.ids.map(i=>gone.has(i)?T:i))],k=nids.join();
+    if(keys.has(k)){await del('pins',pn.id);continue}keys.add(k);if(nids.join()!==pn.ids.join())await put('pins',{...pn,ids:nids})}
+  for(const i of gone){dropAudio(i);await del('alters',i)}
+  if(curSig()!==was)sendUpdate();
+  toast(`Merged into ${nm(target)}`);profile(T)}
 
 /* events */
 function bind(){
